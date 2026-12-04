@@ -20,6 +20,7 @@
       <h2 id="lab-title">Laboratorio</h2>
       <div class="lab-actions">
         <button type="button" data-camera-toggle aria-controls="camera-preview" aria-pressed="false">Cámara</button>
+        <button type="button" data-open="settings">Ajustes</button>
         <button id="lab-exit" type="button">Menú</button>
       </div>
     </header>
@@ -50,25 +51,61 @@
     <div id="lab-criteria" class="dock-criteria" aria-label="Objetivos del reto"></div>
     <div class="dock-footer">
       <div class="lab-actions">
-        <button id="lab-challenge" class="primary" type="button">Activar retos</button>
-        <button id="lab-empty" type="button">Vaciar</button>
-        <button id="lab-cancel-challenge" type="button" hidden>Modo libre</button>
+        <button id="lab-open-letter" class="primary" type="button">Leer carta de retos</button>
+        <button id="lab-empty" type="button"><svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.4-3.6L13.5 6M13.5 2.5V6H10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Reiniciar</button>
+        <button id="lab-cancel-challenge" type="button" hidden>Volver a modo libre</button>
       </div>
       <p id="lab-feedback" role="status"></p>
     </div>
   </section>
-  <div id="lab-banner" role="status" aria-live="assertive" hidden>
-    <strong id="lab-banner-title"></strong>
-    <span id="lab-banner-sub"></span>
-  </div>
+  <div class="cinema-bars" aria-hidden="true"></div>
+  <section id="lab-cinema-card" aria-labelledby="cinema-title" hidden>
+    <h2 id="cinema-title"></h2>
+    <p id="cinema-sub"></p>
+    <dl id="cinema-stats"></dl>
+    <div id="cinema-formulas" hidden>
+      <p><strong>Volumen:</strong> dV<sub>i</sub>/dt = q<sub>i</sub> − x<sub>i</sub>(q<sub>v</sub> + q<sub>d</sub>) · dV/dt = Σ q<sub>i</sub> − q<sub>v</sub> − q<sub>d</sub></p>
+      <p><strong>Temperatura:</strong> C(V) = 20 + 4V · dE/dt = 320u<sub>f</sub> + 80q<sub>r</sub> − (5 + 9u<sub>w</sub>)(T − T<sub>a</sub>) − 4(T − T<sub>a</sub>)(q<sub>v</sub> + q<sub>d</sub>)</p>
+      <p><strong>Espuma:</strong> dF/dt = 1,25q<sub>r</sub> − F/(8 + 16x<sub>g</sub>) − u<sub>a</sub>F/4 − u<sub>w</sub>F/12</p>
+    </div>
+    <div class="cinema-actions">
+      <button id="cinema-continue" class="primary" type="button">Continuar</button>
+      <button id="cinema-retry" type="button">Reintentar</button>
+      <button id="cinema-csv" type="button">Descargar CSV</button>
+      <button id="cinema-toggle-formulas" type="button">Ver fórmulas</button>
+    </div>
+  </section>
+  <aside id="lab-letter-peek" class="parchment-sheet" aria-live="polite" hidden>
+    <span class="wax-seal" aria-hidden="true"></span>
+    <h3 id="peek-title"></h3>
+    <p id="peek-story"></p>
+    <ul id="peek-targets"></ul>
+  </aside>
   <div id="lab-rack" role="group" aria-label="Estantería"></div>
   <button id="lab-serve" type="button" aria-label="Botón rojo en la mesa, terminar y probar la mezcla"><span>Listo</span></button>
   <button id="lab-burner" type="button" aria-pressed="false"><span>Mechero</span></button>
   <button id="lab-drain" type="button" aria-pressed="false"><span>Drenar</span></button>
+  <button id="lab-window" type="button" aria-pressed="false"><span>Ventana</span></button>
   <button id="lab-mixer" type="button" aria-label="Mezclador, ver cantidades o verter con una mano">
     <span>Mezclador <strong id="lab-volume">0,0 mL</strong></span>
   </button>
 </section>
+<dialog id="lab-letter-modal" class="parchment-dialog" aria-labelledby="letter-title">
+  <div class="parchment-sheet">
+    <span class="wax-seal" aria-hidden="true"></span>
+    <p class="parchment-kicker">Orden del Laboratorio</p>
+    <h2 id="letter-title"></h2>
+    <p id="letter-story"></p>
+    <ul id="letter-targets"></ul>
+    <p class="parchment-note">Consejo: también puedes tomar la carta de la mesa y acercarla a los ojos del químico, o quemarla en el mechero.</p>
+    <div class="parchment-actions">
+      <button id="letter-accept" class="primary" type="button">Aceptar este reto</button>
+      <button id="letter-next" type="button">Otro encargo</button>
+      <button id="letter-free" type="button" hidden>Dejar reto (reiniciar)</button>
+      <button id="letter-close" type="button">Cerrar</button>
+    </div>
+  </div>
+</dialog>
 <aside id="camera-preview" aria-label="Vista previa de cámara" hidden>
   <video id="camera-video" autoplay playsinline muted aria-label="Imagen en directo de la cámara"></video>
   <p id="camera-status" role="status"></p>
@@ -111,9 +148,10 @@
       <label class="mute"><input id="muted" type="checkbox" role="switch"> Silenciar todo</label>
     </fieldset>
     <fieldset>
-      <legend>Pantalla</legend>
+      <legend>Pantalla y ayudas</legend>
       <button id="fullscreen" type="button">Pantalla completa</button>
       <p id="status" role="status"></p>
+      <label class="mute"><input id="assisted" type="checkbox" role="switch"> Modo asistido (guías y metas en gráficas)</label>
     </fieldset>
   </div>
   <form method="dialog"><button class="primary">Volver</button></form>

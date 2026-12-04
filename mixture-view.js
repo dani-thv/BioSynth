@@ -22,6 +22,9 @@ const iconPaths = {
   check: '<path d="M3.2 8.5 6.5 11.8 12.8 4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
   shield: '<path d="M8 2.2 3.2 4.3v3.5c0 3 2 5 4.8 6 2.8-1 4.8-3 4.8-6V4.3L8 2.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
   trophy: '<path d="M5 3h6v3.5a3 3 0 0 1-6 0V3ZM5 4.2H3a1.5 1.5 0 0 0 1.5 2.5H5m6-2.5h2a1.5 1.5 0 0 1-1.5 2.5H11M8 9.5V13m-2.5 0h5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  wind: '<path d="M2 6h7.5a2 2 0 1 0-2-2M2 9.5h10a2 2 0 1 1-2 2M2 13h5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  letter: '<rect x="2.5" y="3.5" width="11" height="9" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 4.5 8 8.5l5-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
+  download: '<path d="M8 2.5v8m0 0-3-3m3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 
 export function iconSvg(name, cls = 'ui-icon') {
@@ -34,7 +37,7 @@ const series = [
   { key: 'temperature', label: 'Temperatura', icon: 'temperature', unit: '°C', color: '#ffb969' },
   { key: 'foam', label: 'Espuma', icon: 'foam', unit: 'mL', color: '#c9e89b' },
 ];
-const eventColors = { flow: '#80d8eb', burner: '#ffb969', stir: '#c9e89b', drain: '#6fb5ff', spill: '#ff6e6e' };
+const eventColors = { flow: '#80d8eb', burner: '#ffb969', stir: '#c9e89b', drain: '#6fb5ff', window: '#8be8e5', spill: '#ff6e6e' };
 const number = new Intl.NumberFormat('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const whole = new Intl.NumberFormat('es', { maximumFractionDigits: 0 });
 const rate = new Intl.NumberFormat('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -43,14 +46,14 @@ const cssColor = value => `#${value.toString(16).padStart(6, '0')}`;
 
 const equations = {
   total: 'dV<sub>i</sub>/dt = q<sub>i</sub> − x<sub>i</sub>(q<sub>v</sub> + q<sub>d</sub>)<br>dV/dt = Σ q<sub>i</sub> − q<sub>v</sub> − q<sub>d</sub> &nbsp;·&nbsp; dV<sub>d</sub>/dt = q<sub>d</sub>',
-  temperature: 'C(V) = 20 + 4V &nbsp;·&nbsp; T = T<sub>a</sub> + E/C(V)<br>dE/dt = 320u<sub>f</sub> + 80q<sub>r</sub> − 5(T − T<sub>a</sub>) − 4(T − T<sub>a</sub>)(q<sub>v</sub> + q<sub>d</sub>)<br>dT/dt = [dE/dt − 4(T − T<sub>a</sub>)·dV/dt] / C(V)',
-  foam: 'dF/dt = 1,25q<sub>r</sub> − F/(8 + 16x<sub>g</sub>) − u<sub>a</sub>F/4',
+  temperature: 'C(V) = 20 + 4V &nbsp;·&nbsp; T = T<sub>a</sub> + E/C(V)<br>dE/dt = 320u<sub>f</sub> + 80q<sub>r</sub> − (5 + 9u<sub>w</sub>)(T − T<sub>a</sub>) − 4(T − T<sub>a</sub>)(q<sub>v</sub> + q<sub>d</sub>)<br>dT/dt = [dE/dt − 4(T − T<sub>a</sub>)·dV/dt] / C(V)',
+  foam: 'dF/dt = 1,25q<sub>r</sub> − F/(8 + 16x<sub>g</sub>) − u<sub>a</sub>F/4 − u<sub>w</sub>F/12',
 };
 
 const hints = {
   total: `${iconSvg('inflow')} Frascos suben V · ${iconSvg('drain')} Válvula baja V · ${iconSvg('spill')} &gt;250 mL derrama`,
-  temperature: `${iconSvg('flame')} Mechero y ${iconSvg('reagent')} Reactivo suben T · ${iconSvg('cool')} Ambiente y dilución enfrían`,
-  foam: `${iconSvg('reagent')} Reactivo sube F · ${iconSvg('glycerin')} Glicerina la sostiene · ${iconSvg('stir')} Varilla la reduce`,
+  temperature: `${iconSvg('flame')} Mechero y ${iconSvg('reagent')} Reactivo suben T · ${iconSvg('wind')} Ventana y ${iconSvg('cool')} ambiente enfrían`,
+  foam: `${iconSvg('reagent')} Reactivo sube F · ${iconSvg('glycerin')} Glicerina la sostiene · ${iconSvg('stir')} Varilla y ${iconSvg('wind')} ventana la bajan`,
 };
 
 export function liquidColor(dye) {
@@ -357,6 +360,7 @@ export function createMixtureView(model, ingredients) {
             ['Fogón', 'flame'],
             ['Reactivo', 'reagent'],
             ['Pérdida al ambiente', 'cool'],
+            ['Viento ventana (u_w)', 'wind'],
             ['Dilución', 'water'],
             ['Cambio de temperatura', 'temperature'],
           ]
@@ -365,6 +369,7 @@ export function createMixtureView(model, ingredients) {
             ['Generación por reactivo', 'reagent'],
             ['Decaimiento natural', 'decay'],
             ['Pérdida por agitación', 'stir'],
+            ['Viento ventana (u_w)', 'wind'],
             ['Cambio de espuma', 'foam'],
           ];
     termValues = spec.map(([label, icon]) => createRow(terms, label, null, icon));
@@ -383,18 +388,18 @@ export function createMixtureView(model, ingredients) {
         `${number.format(state.spilled)} mL`,
       ];
     } else if (selected === 'temperature') {
-      const { heater, reagent, cooling, dilution } = state.heatTerms;
+      const { heater, reagent, cooling, windCooling, dilution } = state.heatTerms;
       entries = [
         `${number.format(state.thermalCapacity)} J/K`,
         `${number.format(state.energy)} J`,
-        ...[heater, reagent, cooling, dilution].map(value => signed(value / state.thermalCapacity, '°C/s')),
+        ...[heater, reagent, cooling, windCooling, dilution].map(value => signed(value / state.thermalCapacity, '°C/s')),
         signed(state.temperatureRate, '°C/s'),
       ];
     } else {
-      const { production, naturalDecay, stirDecay } = state.foamTerms;
+      const { production, naturalDecay, stirDecay, windFoamDecay } = state.foamTerms;
       entries = [
         state.total ? `${number.format(state.composition[2] * 100)} %` : '—',
-        ...[production, naturalDecay, stirDecay, state.foamRate].map(value => signed(value, 'mL/s')),
+        ...[production, naturalDecay, stirDecay, windFoamDecay, state.foamRate].map(value => signed(value, 'mL/s')),
       ];
     }
     for (const [index, value] of entries.entries()) termValues[index].textContent = value;
@@ -418,9 +423,11 @@ export function createMixtureView(model, ingredients) {
           ? `Fogón ${event.active ? 'encendido' : 'apagado'}`
           : event.kind === 'drain'
             ? `Drenaje ${event.active ? 'abierto' : 'cerrado'}`
-            : event.kind === 'spill'
-              ? `Derrame ${event.active ? 'activo' : 'detenido'}`
-              : `Agitación ${event.active ? 'iniciada' : 'detenida'}`;
+            : event.kind === 'window'
+              ? `Ventana ${event.active ? 'abierta' : 'cerrada'}`
+              : event.kind === 'spill'
+                ? `Derrame ${event.active ? 'activo' : 'detenido'}`
+                : `Agitación ${event.active ? 'iniciada' : 'detenida'}`;
       label.textContent = `${number.format(event.time)} s · ${action}`;
       eventLog.append(label);
     }
