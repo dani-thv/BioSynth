@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#102a29"><title>Chemical: The Right Mix</title></head>
+<body>
+<div id="game" aria-hidden="true"></div>
+<main>
+  <div class="menu">
+    <h1>CHEMICAL<span>THE RIGHT MIX</span></h1>
+    <nav aria-label="Menú principal">
+      <button class="primary" id="play">Jugar</button>
+      <button type="button" data-camera-toggle aria-controls="camera-preview" aria-pressed="false">Activar cámara</button>
+      <button data-open="settings">Ajustes</button>
+      <button data-open="credits">Créditos</button>
+    </nav>
+  </div>
+</main>
+<section id="laboratory" aria-labelledby="lab-title" hidden>
+  <aside class="lab-console">
+    <header>
+      <h2 id="lab-title">Laboratorio</h2>
+      <div class="lab-actions">
+        <button type="button" data-camera-toggle aria-controls="camera-preview" aria-pressed="false">Cámara</button>
+        <button id="lab-exit" type="button">Menú</button>
+      </div>
+    </header>
+    <section id="lab-simulation" aria-labelledby="simulation-title">
+      <header><h3 id="simulation-title">Simulación en vivo</h3><span id="simulation-time"></span></header>
+      <div id="simulation-plots" aria-label="Gráficas del ensayo"></div>
+      <div id="simulation-events" aria-label="Cambios de entrada"></div>
+      <section id="simulation-equation" aria-labelledby="simulation-variable">
+        <div class="equation-head">
+          <h4 id="simulation-variable"></h4>
+          <span id="simulation-variable-target" class="plot-badge" hidden></span>
+        </div>
+        <div id="simulation-formula"></div>
+        <p id="simulation-hint"></p>
+        <dl id="simulation-terms"></dl>
+      </section>
+    </section>
+  </aside>
+  <section id="lab-challenge-dock" aria-labelledby="lab-goal-title">
+    <div class="dock-top">
+      <div class="dock-heading">
+        <span id="lab-rank" class="dock-rank">Aprendiz</span>
+        <h3 id="lab-goal-title">Estás en modo libre</h3>
+      </div>
+      <span id="lab-progress" class="dock-progress"></span>
+    </div>
+    <p id="lab-goal-story"></p>
+    <div id="lab-criteria" class="dock-criteria" aria-label="Objetivos del reto"></div>
+    <div class="dock-footer">
+      <div class="lab-actions">
+        <button id="lab-challenge" class="primary" type="button">Activar retos</button>
+        <button id="lab-empty" type="button">Vaciar</button>
+        <button id="lab-cancel-challenge" type="button" hidden>Modo libre</button>
+      </div>
+      <p id="lab-feedback" role="status"></p>
+    </div>
+  </section>
+  <div id="lab-banner" role="status" aria-live="assertive" hidden>
+    <strong id="lab-banner-title"></strong>
+    <span id="lab-banner-sub"></span>
+  </div>
+  <div id="lab-rack" role="group" aria-label="Estantería"></div>
+  <button id="lab-serve" type="button" aria-label="Botón rojo en la mesa, terminar y probar la mezcla"><span>Listo</span></button>
+  <button id="lab-burner" type="button" aria-pressed="false"><span>Mechero</span></button>
+  <button id="lab-drain" type="button" aria-pressed="false"><span>Drenar</span></button>
+  <button id="lab-mixer" type="button" aria-label="Mezclador, ver cantidades o verter con una mano">
+    <span>Mezclador <strong id="lab-volume">0,0 mL</strong></span>
+  </button>
+</section>
+<aside id="camera-preview" aria-label="Vista previa de cámara" hidden>
+  <video id="camera-video" autoplay playsinline muted aria-label="Imagen en directo de la cámara"></video>
+  <p id="camera-status" role="status"></p>
+  <div id="camera-hands" aria-hidden="true">
+    <span id="camera-left">Izquierda</span><span id="camera-right">Derecha</span>
+  </div>
+  <p>Cierra el puño para agarrar y abre la mano para soltar. Acerca el objeto al mezclador para verter o agitar. Haz pinza para ver los detalles o controlar el mechero.</p>
+</aside>
+<dialog id="lab-details" aria-labelledby="lab-details-title">
+  <h2 id="lab-details-title">Mezclador</h2>
+  <div class="mix-details-grid">
+    <div class="mix-preview">
+      <div id="mix-flask" class="mix-flask" aria-hidden="true">
+        <div class="mix-glass">
+          <div class="mix-liquid"><i></i><i></i><i></i></div>
+          <div class="mix-foam"></div>
+        </div>
+      </div>
+      <div class="mix-indicators">
+        <span id="mix-heating" hidden>♨ Calentando</span>
+        <span id="mix-stirring" hidden>↻ Agitando</span>
+      </div>
+    </div>
+    <div>
+      <dl id="lab-amounts"></dl>
+      <div id="mix-composition" aria-hidden="true"></div>
+      <dl id="mix-outputs"></dl>
+    </div>
+  </div>
+  <form method="dialog"><button class="primary">Cerrar</button></form>
+</dialog>
+<dialog id="settings" aria-labelledby="settings-title">
+  <header><h2 id="settings-title">Ajustes</h2></header>
+  <div class="settings-grid">
+    <fieldset>
+      <legend>Audio</legend>
+      <div class="volume"><label for="master">Volumen general</label><span id="master-value" aria-hidden="true"></span><input id="master" type="range" min="0" max="100"></div>
+      <div class="volume"><label for="music">Música</label><span id="music-value" aria-hidden="true"></span><input id="music" type="range" min="0" max="100"></div>
+      <div class="volume"><label for="effects">Efectos</label><span id="effects-value" aria-hidden="true"></span><input id="effects" type="range" min="0" max="100"></div>
+      <label class="mute"><input id="muted" type="checkbox" role="switch"> Silenciar todo</label>
+    </fieldset>
+    <fieldset>
+      <legend>Pantalla</legend>
+      <button id="fullscreen" type="button">Pantalla completa</button>
+      <p id="status" role="status"></p>
+    </fieldset>
+  </div>
+  <form method="dialog"><button class="primary">Volver</button></form>
+</dialog>
+<dialog id="credits" aria-labelledby="credits-title"><h2 id="credits-title">Créditos</h2><p>Chemical: The Right Mix</p><p>Proyecto de Modelado y Simulación de Sistemas Continuos.</p><p>Ilustración y audio originales. Inspirado en el humor de Bartender: The Right Mix.</p><form method="dialog"><button>Volver</button></form></dialog>
+<script type="module" src="/main.js"></script>
+</body></html>
