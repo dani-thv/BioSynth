@@ -6,20 +6,21 @@ El matraz es un tanque de alimentación por lotes con volumen variable. El jugad
 
 | Símbolo | Unidad | Significado |
 | --- | --- | --- |
-| `q_i` | mL/s | Caudal de entrada de cada ingrediente. Los valores nominales de agua, colorante, glicerina y reactivo son 32, 10, 18 y 16 mL/s. |
+| `q_i` | mL/s | Caudal de entrada de cada ingrediente: Agua (32), Rojo (10), Azul (10), Amarillo (10), Glicerina (18) y Reactivo ficticio (16). |
 | `q_v` | mL/s | Caudal de drenaje controlado por la válvula del tubo lateral (42 mL/s mientras hay líquido). |
+| `q_e` | mL/s | Caudal de evaporación del agua cuando `T > 38 °C`: `q_e = 0,45(T − 38)x_agua`. |
 | `q_d` | mL/s | Caudal de derrame (rebose) cuando el líquido supera la capacidad máxima de 250 mL. |
 | `u_f, u_a, u_w` | 0 o 1 | Estado del fogón, de la agitación y de la ventana abierta (viento convectivo). |
-| `V_i, V, V_d` | mL | Volumen de cada ingrediente, volumen total en el matraz y volumen acumulado derramado en la mesa (limpiable con el trapo). |
+| `V_i, V, V_e, V_d` | mL | Volumen de cada ingrediente, total en matraz, evaporado acumulado y derramado en mesa. |
 | `E` | J | Energía sensible del recipiente y del líquido respecto al ambiente. |
 | `T` | °C | Temperatura del matraz y la mezcla. |
 | `F` | mL | Volumen de espuma. |
-| `x_i` | adimensional | Fracción en volumen. La interfaz muestra el porcentaje `100 x_i`. |
+| `x_i` | adimensional | Fracción en volumen. Los primarios `(x_R, x_A, x_Y)` definen el color resultante por mezcla cromática continua. |
 
 ## Balances y supuestos
 
-- **Volumen, drenaje, color y derrame.** `dV_i/dt = q_i − x_i(q_v + q_d)`, `dV/dt = Σ q_i − q_v − q_d`, `dV_d/dt = q_d`, `V = Σ V_i` y `x_i = V_i/V` para `V > 0`. Los volúmenes de los líquidos se consideran aditivos y la mezcla homogénea. La válvula lateral permite drenar mezcla continuamente por el tubo. Al alcanzar 250 mL, el exceso rebosa con caudal `q_d` hacia la mesa; si el charco contiene reactivo inflamable y se enciende el mechero, ocurre una ignición inmediata.
-- **Temperatura.** `C(V) = 20 + 4V` en J/K, `T_a = 20 °C`, `T = T_a + E/C(V)` y `dE/dt = 320 u_f + 80 q_r − (5 + 9 u_w)(T − T_a) − 4(T − T_a)(q_v + q_d)`. La capacidad térmica del vaso es 20 J/K y la volumétrica efectiva del líquido, 4 J/(mL·K). El fogón aporta 320 W cuando hay líquido, el reactivo ficticio entrega 80 J/mL, el ambiente intercambia 5 W/K con la ventana cerrada y suma 9 W/K adicionales de convección forzada al abrirla (`u_w = 1`). Las salidas (`q_v + q_d`) salen a temperatura `T`, por lo que al derivar `T` se cancelan y la dilución depende del caudal entrante `Σ q_i`.
+- **Volumen, drenaje, color, evaporación y derrame.** `dV_i/dt = q_i − x_i(q_v + q_d) − δ_{i,agua} q_e`, `dV/dt = Σ q_i − q_v − q_d − q_e`, `dV_d/dt = q_d`, `V = Σ V_i` y `x_i = V_i/V` para `V > 0`. Solo se evapora el agua (`T > 38 °C`), concentrando los colorantes y reactivos restantes; un exceso de vapor provoca asfixia por humo. Al alcanzar 250 mL, el exceso rebosa con caudal `q_d` hacia la mesa; si el charco contiene reactivo inflamable y se enciende el mechero, ocurre ignición inmediata.
+- **Temperatura.** `C(V) = 20 + 4V` en J/K, `T_a = 20 °C`, `T = T_a + E/C(V)` y `dE/dt = 320 u_f + 80 q_r − (5 + 9 u_w)(T − T_a) − 12 q_e − 4(T − T_a)(q_v + q_d + q_e)`. El fogón aporta 320 W, el reactivo entrega 80 J/mL, la evaporación extrae un calor latente efectivo de 12 J/mL y la ventana abierta suma 9 W/K de convección forzada.
 - **Espuma.** `dF/dt = 1,25 q_r − F/(8 + 16 x_g) − u_a F/4 − u_w F/12`. El reactivo genera 1,25 mL de espuma por mL añadido. La constante de tiempo del decaimiento exponencial sin agitación es `8 + 16 x_g` s. La varilla añade una pérdida con escala de 4 s y la brisa de la ventana abierta añade una dispersión con escala de 12 s. Al evaluar un ensayo, el simulador permite exportar la serie temporal completa en formato CSV.
 
 El balance térmico usa parámetros didácticos. El efecto del reactivo y de la espuma es empírico y sirve para comparar ensayos en el simulador. El modelo representa el líquido sin evaporación, sin contracción al mezclar y sin una ecuación estequiométrica para el reactivo ficticio. [Referencia de balance de energía de un tanque agitado](https://apmonitor.com/wiki/index.php/Apps/StirredReactor)

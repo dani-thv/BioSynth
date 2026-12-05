@@ -10,6 +10,7 @@
       <button class="primary" id="play">Jugar</button>
       <button type="button" data-camera-toggle aria-controls="camera-preview" aria-pressed="false">Activar cámara</button>
       <button data-open="settings">Ajustes</button>
+      <button data-open="deaths">Ver cinemáticas</button>
       <button data-open="credits">Créditos</button>
     </nav>
   </div>
@@ -45,7 +46,10 @@
         <span id="lab-rank" class="dock-rank">Aprendiz</span>
         <h3 id="lab-goal-title">Estás en modo libre</h3>
       </div>
-      <span id="lab-progress" class="dock-progress"></span>
+      <div class="dock-meta">
+        <span id="lab-timer" class="plot-badge" hidden></span>
+        <span id="lab-progress" class="dock-progress"></span>
+      </div>
     </div>
     <p id="lab-goal-story"></p>
     <div id="lab-criteria" class="dock-criteria" aria-label="Objetivos del reto"></div>
@@ -59,13 +63,14 @@
     </div>
   </section>
   <div class="cinema-bars" aria-hidden="true"></div>
+  <div id="lab-speech" role="status" hidden></div>
   <section id="lab-cinema-card" aria-labelledby="cinema-title" hidden>
     <h2 id="cinema-title"></h2>
     <p id="cinema-sub"></p>
     <dl id="cinema-stats"></dl>
     <div id="cinema-formulas" hidden>
-      <p><strong>Volumen:</strong> dV<sub>i</sub>/dt = q<sub>i</sub> − x<sub>i</sub>(q<sub>v</sub> + q<sub>d</sub>) · dV/dt = Σ q<sub>i</sub> − q<sub>v</sub> − q<sub>d</sub></p>
-      <p><strong>Temperatura:</strong> C(V) = 20 + 4V · dE/dt = 320u<sub>f</sub> + 80q<sub>r</sub> − (5 + 9u<sub>w</sub>)(T − T<sub>a</sub>) − 4(T − T<sub>a</sub>)(q<sub>v</sub> + q<sub>d</sub>)</p>
+      <p><strong>Volumen:</strong> dV<sub>i</sub>/dt = q<sub>i</sub> − x<sub>i</sub>(q<sub>v</sub> + q<sub>d</sub>) − δ<sub>i,a</sub>q<sub>e</sub> · dV/dt = Σ q<sub>i</sub> − q<sub>v</sub> − q<sub>d</sub> − q<sub>e</sub></p>
+      <p><strong>Temperatura:</strong> C(V) = 20 + 4V · dE/dt = 320u<sub>f</sub> + 80q<sub>r</sub> − (5 + 9u<sub>w</sub>)(T − T<sub>a</sub>) − 12q<sub>e</sub> − 4(T − T<sub>a</sub>)(q<sub>v</sub> + q<sub>d</sub> + q<sub>e</sub>)</p>
       <p><strong>Espuma:</strong> dF/dt = 1,25q<sub>r</sub> − F/(8 + 16x<sub>g</sub>) − u<sub>a</sub>F/4 − u<sub>w</sub>F/12</p>
     </div>
     <div class="cinema-actions">
@@ -97,6 +102,13 @@
     <h2 id="letter-title"></h2>
     <p id="letter-story"></p>
     <ul id="letter-targets"></ul>
+    <div class="parchment-difficulty" role="group" aria-label="Dificultad del encargo">
+      <span>Dificultad:</span>
+      <button type="button" data-difficulty="easy" aria-pressed="false">Fácil</button>
+      <button type="button" data-difficulty="medium" aria-pressed="true">Medio</button>
+      <button type="button" data-difficulty="hard" aria-pressed="false">Difícil</button>
+    </div>
+    <p id="letter-time-note" class="parchment-time"></p>
     <p class="parchment-note">Consejo: también puedes tomar la carta de la mesa y acercarla a los ojos del químico, o quemarla en el mechero.</p>
     <div class="parchment-actions">
       <button id="letter-accept" class="primary" type="button">Aceptar este reto</button>
@@ -154,6 +166,12 @@
       <label class="mute"><input id="assisted" type="checkbox" role="switch"> Modo asistido (guías y metas en gráficas)</label>
     </fieldset>
   </div>
+  <form method="dialog"><button class="primary">Volver</button></form>
+</dialog>
+<dialog id="deaths" aria-labelledby="deaths-title">
+  <h2 id="deaths-title">Galería de victorias y muertes</h2>
+  <p class="deaths-lead">Vista rápida temporal para probar cada victoria y accidente del simulador.</p>
+  <ul id="deaths-list"></ul>
   <form method="dialog"><button class="primary">Volver</button></form>
 </dialog>
 <dialog id="credits" aria-labelledby="credits-title"><h2 id="credits-title">Créditos</h2><p>Chemical: The Right Mix</p><p>Proyecto de Modelado y Simulación de Sistemas Continuos.</p><p>Ilustración y audio originales. Inspirado en el humor de Bartender: The Right Mix.</p><form method="dialog"><button>Volver</button></form></dialog>

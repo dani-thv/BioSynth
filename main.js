@@ -42,6 +42,22 @@ function playSound(kind) {
     note(effects, 390, now + .1, .28, .06, 'triangle');
   } else if (kind === 'burn') {
     [420, 290, 190].forEach((f, i) => note(effects, f, now + i * .07, .14, .11, 'sawtooth'));
+  } else if (kind === 'police') {
+    [740, 560, 740, 560].forEach((f, i) => note(effects, f, now + i * .24, .22, .12, 'sawtooth'));
+  } else if (kind === 'frozen') {
+    [1046, 1318, 1567, 2093].forEach((f, i) => note(effects, f, now + i * .08, .22, .09, 'sine'));
+  } else if (kind === 'alien') {
+    [320, 480, 360, 540, 420, 620].forEach((f, i) => note(effects, f, now + i * .12, .14, .1, 'sine'));
+  } else if (kind === 'laser') {
+    [980, 720, 460, 240].forEach((f, i) => note(effects, f, now + i * .06, .12, .14, 'sawtooth'));
+  } else if (kind === 'funk') {
+    [523, 622, 698, 784, 698, 784, 1046].forEach((f, i) => note(effects, f, now + i * .1, .16, .15, 'square'));
+  } else if (kind === 'cash') {
+    note(effects, 1175, now, .1, .15, 'triangle');
+    note(effects, 1568, now + .09, .28, .18, 'triangle');
+    [659, 784, 1046].forEach((f, i) => note(effects, f, now + .22 + i * .08, .22, .13, 'triangle'));
+  } else if (kind === 'nobel') {
+    [392, 523, 659, 784, 659, 1046].forEach((f, i) => note(effects, f, now + i * .11, .28, .16, 'triangle'));
   }
 }
 function updateAudio() {
@@ -290,7 +306,23 @@ class Lab extends Phaser.Scene {
     const outFoam = outKind === 'foam-blast' && (cinPhase === 'result' || outT >= .25);
     const outBacteria = outKind === 'empty-bacteria';
     const outMeh = outKind === 'empty-meh';
-    const outVictory = outKind === 'victory';
+    const outSmoke = outKind === 'smoke';
+    const outRadiation = outKind === 'radiation';
+    const outPolice = outKind === 'police';
+    const outFrozen = outKind === 'frozen';
+    const outFireBreath = outKind === 'fire-breath';
+    const outGlue = outKind === 'glue-stuck';
+    const outAlien = outKind === 'alien';
+    const outFlood = outKind === 'flood';
+    const outEinstein = outKind === 'timeout-einstein';
+    const einsteinZap = outEinstein && cinPhase === 'action' && outT >= 2.75 && outT < 3.45;
+    const einsteinDust = outEinstein && (cinPhase === 'result' || outT >= 3.25);
+    const outWatch = outKind === 'timeout-watch';
+    const outShades = outKind === 'victory-shades';
+    const outEinsteinWin = outKind === 'victory-einstein';
+    const outMoney = outKind === 'victory-money';
+    const outNobel = outKind === 'victory-nobel';
+    const outVictory = outKind === 'victory' || outShades || outEinsteinWin || outMoney || outNobel;
     const outFail = outKind === 'fail';
 
     const lean = Math.max(0,1-Math.abs(t-6.25)/1.7);
@@ -298,33 +330,103 @@ class Lab extends Phaser.Scene {
       outBlast ? Math.sin(Math.PI*(outT/.75))**.5 : 0;
     const shake = !playing && t >= 7.85 && t < 8.55
       ? Math.sin((t-7.85)*(reducedMotion ? 9 : 34))*(reducedMotion ? 4 : 13)*(8.55-t)/.7
-      : outToxic && !reducedMotion ? Math.sin(this.elapsed * 24) * 3.5
+      : (outToxic || outFrozen) && !reducedMotion ? Math.sin(this.elapsed * 26) * 3.5
+      : outGlue && !reducedMotion ? Math.sin(this.elapsed * 18) * 5
       : outBacteria && cinPhase === 'action' && outT > .4 && outT < 1.3 && !reducedMotion ? Math.sin(outT * 30) * 6
       : outSoot && cinPhase === 'action' && outT < 1.5 && !reducedMotion ? Math.sin(outT * 32) * 8 * (1.5 - outT) : 0;
     const wiping = !playing && t >= 8.55 && t < 10;
     const wipe = Phaser.Math.Clamp((t-8.55)/1.4,0,1);
     const aim = playing && !cinema ? laboratory.aimPoint() : null;
     const proud = playing ? outVictory : t > 10;
-    const startled = blast || outBlast || outSoot || outFoam || (outBacteria && (cinPhase === 'result' || outT >= .42)) || (playing && !cinema && laboratory.mix.spilling);
-    const head = playing ? (cinEmptyPeek ? 36 : outBlast ? -18 : outBacteria && (cinPhase === 'result' || outT >= .42) ? -14 + shake : outVictory ? 4 : shake) :
+    const startled = blast || outBlast || outSoot || outFoam || outPolice || outFireBreath || outEinstein || (outBacteria && (cinPhase === 'result' || outT >= .42)) || (playing && !cinema && laboratory.mix.spilling);
+    const head = playing ? (cinEmptyPeek ? 36 : outBlast ? -18 : outEinstein ? -12 : outBacteria && (cinPhase === 'result' || outT >= .42) ? -14 + shake : outVictory ? 4 : shake) :
       reducedMotion ? shake-recoil*5 : lean*18-recoil*34+shake+Math.sin(t*2)*3;
-    const lift = cinEmptyPeek ? -10 : recoil*(reducedMotion ? 2 : 16)+Math.abs(shake)*.35 + (outVictory && !reducedMotion ? Math.abs(Math.sin(this.elapsed * 5)) * 5 : 0);
-    shape([[-113,143],[-118,63],[-87,19],[-42,15],[16,23],[51,75],[56,143]],0xe2e7ce);
-    shape([[-114,66],[-92,39],[-97,120],[-79,143],[-113,143]],0xa3bbaf);
-    shape([[-77,24],[-55,19],[-28,63],[-60,99]],0xb2c8af);
-    shape([[-44,18],[-17,19],[4,35],[-23,71]],0xf6f2d6);
-    shape([[-43,28],[-29,42],[-7,30],[-8,53],[-25,59],[-42,50]],0xca583e);
-    oval(-29,47,12,13,0xf28455);
-    line(-28,71,-24,142,0x98b5a5,2);
-    for (const buttonY of [89,111,133]) oval(-20,buttonY,5,5,0x65847b);
-    rect(17,84,4,23,0xcf6348);
-    rect(24,80,4,25,0x497363);
-    shape([[9,94],[36,94],[34,117],[21,122],[10,115]],0x98b5a5);
+    const alienFloat = outAlien ? Math.min(48, (cinPhase === 'result' ? 48 : outT * 26)) + (reducedMotion ? 0 : Math.sin(this.elapsed * 5) * 6) : 0;
+    const lift = cinEmptyPeek ? -10 : alienFloat + recoil*(reducedMotion ? 2 : 16)+Math.abs(shake)*.35 + (outVictory && !reducedMotion ? Math.abs(Math.sin(this.elapsed * 5)) * 5 : 0);
 
-    const skinMain = outToxic ? 0x86c96c : 0xe6a679;
-    const skinShade = outToxic ? 0x5c9e4c : 0xb86b51;
-    const noseColor = outToxic ? 0x99d97e : 0xf5bf87;
+    // Background lighting overlays for police & alien beam
+    if (outPolice) {
+      const redFlash = Math.floor(this.elapsed * 7) % 2 === 0;
+      art.fillStyle(redFlash ? 0xff2e43 : 0x2e7bff, .18).fillRect(0, 0, width, height);
+    }
+    if (outAlien) {
+      art.fillStyle(0x7bff8f, .22).fillTriangle(
+        x + (-40 + head) * s, 0,
+        x + (-150 + head) * s, y + 160 * s,
+        x + (70 + head) * s, y + 160 * s
+      );
+    }
+    if (outNobel) {
+      art.fillStyle(0xffe178, .22).fillTriangle(
+        x + (-36 + head) * s, 0,
+        x + (-175 + head) * s, y + 165 * s,
+        x + (105 + head) * s, y + 165 * s
+      );
+    }
+
+    const xray = outRadiation && (reducedMotion || Math.floor(this.elapsed * 10) % 2 === 0);
+    const skinMain = xray ? 0x1b3322 : outToxic ? 0x86c96c : outFrozen ? 0x9ed8ed : outFireBreath ? 0xe86c58 : 0xe6a679;
+    const skinShade = xray ? 0x112416 : outToxic ? 0x5c9e4c : outFrozen ? 0x67aac7 : outFireBreath ? 0xb53c2f : 0xb86b51;
+    const noseColor = xray ? 0x9cf7a8 : outToxic ? 0x99d97e : outFrozen ? 0xb5e5f7 : outFireBreath ? 0xf5826c : 0xf5bf87;
     const face = (a,b,w,h,color) => oval(a+head,b-lift,w,h,color);
+    const blink = (t%3.6 > 3.46 || (t>10.4 && t<10.8));
+
+    if (einsteinDust) {
+      // Chemist disintegrated into a cartoon pile of dust — ONLY his two blinking eyes remain!
+      const dustT = cinPhase === 'result' ? 1 : Math.min(1, (outT - 3.25) / 1.25);
+      const dropY = dustT * dustT * 138;
+      // Swirling disintegration dust cloud right after zap
+      if (cinPhase === 'action' && outT < 4.5 && !reducedMotion) {
+        const sp = (outT - 3.25) / 1.25;
+        for (let i = 0; i < 18; i++) {
+          const ang = i * 1.9 + sp * 4;
+          const rad = 18 + sp * (42 + (i % 4) * 18);
+          art.fillStyle(i % 3 === 0 ? 0x8cf4ff : 0x9da8a2, Math.max(0, 1 - sp)).fillCircle(
+            x + (-36 + Math.cos(ang) * rad) * s,
+            y + (10 + Math.sin(ang) * rad * .7 + sp * 75) * s,
+            (3.5 + (i % 3) * 1.8) * s
+          );
+        }
+      }
+      // Little cartoon pile of ash/dust on the counter
+      const pileScale = Math.min(1, .35 + dustT * .65);
+      shape([
+        [-94, 143], [-74, 143 - 22 * pileScale], [-48, 143 - 34 * pileScale],
+        [-22, 143 - 30 * pileScale], [4, 143 - 18 * pileScale], [26, 143]
+      ], 0x86918c);
+      oval(-40, 136, 74 * pileScale, 14 * pileScale, 0x67706c);
+      // Only his two wide blinking eyes + goggles left behind!
+      const eyeY = -54 + dropY;
+      const dustBlink = (this.elapsed % 2.1) > 1.92;
+      oval(-64, eyeY, 54, 42, ink);
+      oval(-18, eyeY - 2, 54, 44, ink);
+      oval(-64, eyeY, 46, 34, 0x507c6e);
+      oval(-18, eyeY - 2, 46, 36, 0x507c6e);
+      oval(-64, eyeY, 37, 27, 0xfff4d3);
+      oval(-18, eyeY - 2, 37, 29, 0xfff4d3);
+      oval(-58, eyeY + 1, 11, dustBlink ? 3 : 15, ink);
+      oval(-12, eyeY - 1, 11, dustBlink ? 3 : 15, ink);
+      oval(-73, eyeY - 9, 7, 4, 0xffffff);
+      oval(-27, eyeY - 11, 7, 4, 0xffffff);
+    } else {
+    shape([[-113,143-alienFloat],[-118,63-alienFloat],[-87,19-alienFloat],[-42,15-alienFloat],[16,23-alienFloat],[51,75-alienFloat],[56,143-alienFloat]],xray ? 0x162a1d : 0xe2e7ce);
+    if (xray) {
+      // Cartoon X-ray ribs
+      line(-35, 38 - alienFloat, -35, 118 - alienFloat, 0xc8ffd0, 6);
+      for (const ry of [52, 68, 84, 100]) line(-68, ry - alienFloat, -2, ry - alienFloat, 0xc8ffd0, 5);
+    } else {
+      shape([[-114,66-alienFloat],[-92,39-alienFloat],[-97,120-alienFloat],[-79,143-alienFloat],[-113,143-alienFloat]],0xa3bbaf);
+      shape([[-77,24-alienFloat],[-55,19-alienFloat],[-28,63-alienFloat],[-60,99-alienFloat]],0xb2c8af);
+      shape([[-44,18-alienFloat],[-17,19-alienFloat],[4,35-alienFloat],[-23,71-alienFloat]],0xf6f2d6);
+      shape([[-43,28-alienFloat],[-29,42-alienFloat],[-7,30-alienFloat],[-8,53-alienFloat],[-25,59-alienFloat],[-42,50-alienFloat]],0xca583e);
+      oval(-29,47-alienFloat,12,13,0xf28455);
+      line(-28,71-alienFloat,-24,142-alienFloat,0x98b5a5,2);
+      for (const buttonY of [89,111,133]) oval(-20,buttonY-alienFloat,5,5,0x65847b);
+      rect(17,84-alienFloat,4,23,0xcf6348);
+      rect(24,80-alienFloat,4,25,0x497363);
+      shape([[9,94-alienFloat],[36,94-alienFloat],[34,117-alienFloat],[21,122-alienFloat],[10,115-alienFloat]],0x98b5a5);
+    }
+
     face(-47,-43,112,134,ink);
     face(-43,-42,101,123,skinShade);
     face(-39,-47,91,110,skinMain);
@@ -343,8 +445,7 @@ class Lab extends Phaser.Scene {
     face(-17,-57-goggleTilt,49,41,0x507c6e);
     face(-64,-54+goggleTilt,41,30,0xfff4d3);
     face(-17,-57-goggleTilt,41,32,0xfff4d3);
-    const blink = (t%3.6 > 3.46 || (t>10.4 && t<10.8));
-    const look = cinEmptyPeek ? 9
+    const look = cinEmptyPeek || outEinstein || outEinsteinWin ? 9
       : cinSuspense ? Math.sin(outT * 10) * 8
       : aim ? Phaser.Math.Clamp((aim.x-x+40*s)/(20*s),-10,10)
       : blast ? -3 : Math.sin(t*1.7)*3+lean*6;
@@ -358,14 +459,17 @@ class Lab extends Phaser.Scene {
       face(-62,-51,14,14,ink);
       face(-62,-51,5,5,0xfff4d3);
       face(-15,-54,9,17,ink);
-    } else if (outMeh) {
-      // Unimpressed half-lidded "meh" eyes
+    } else if (outMeh || outWatch) {
+      // Unimpressed half-lidded "meh" or disappointed watch eyes
       face(-62,-48,10,9,ink);
       face(-15,-51,10,9,ink);
       rect(-82+head,-67-lift,37,14,0x507c6e);
       rect(-35+head,-70-lift,37,14,0x507c6e);
       line(-82+head,-53-lift,-45+head,-53-lift,ink,3);
       line(-35+head,-56-lift,2+head,-56-lift,ink,3);
+    } else if (outSmoke) {
+      face(-62,-51,14,4,ink);
+      face(-15,-54,14,4,ink);
     } else if (outBacteria && (cinPhase === 'result' || outT >= .42)) {
       // Infected right eye swollen reddish-green, left eye wide in shock
       face(-62,-51,13,18,ink);
@@ -457,22 +561,238 @@ class Lab extends Phaser.Scene {
       const dp = (this.elapsed * .8) % 1;
       art.fillStyle(0xc9d6cb, (1 - dp) * .55).fillEllipse(x + (103 + dp * 14) * s, y + (68 - flaskRise - dp * 38) * s, (12 + dp * 18) * s, (8 + dp * 12) * s);
     }
-    if (playing) {
+    if (outRadiation) {
+      art.fillStyle(0x70ff66, .22 + (reducedMotion ? 0 : Math.sin(this.elapsed * 12) * .08)).fillEllipse(x + (-36 + head) * s, y + (15 - lift) * s, 210 * s, 290 * s);
+    }
+    if (outAlien) {
+      // Bouncy green alien antennas on his head
+      const wob = reducedMotion ? 0 : Math.sin(this.elapsed * 10) * 6;
+      line(-65+head, -110-lift, -85+head+wob, -155-lift, 0x57d466, 4);
+      line(-15+head, -112-lift, 8+head-wob, -156-lift, 0x57d466, 4);
+      oval(-85+head+wob, -158-lift, 14, 14, 0x9bff8a);
+      oval(8+head-wob, -159-lift, 14, 14, 0x9bff8a);
+    }
+    if (outFireBreath) {
+      // Giant cartoon dragon flame jet from mouth!
+      const fl = reducedMotion ? 0 : Math.sin(this.elapsed * 28) * 10;
+      shape([[-18+head,-10-lift],[185+head,-55-lift+fl],[210+head,-8-lift],[175+head,36-lift-fl],[-18+head,4-lift]],0xff6b2b,0xd43819);
+      shape([[-14+head,-7-lift],[130+head,-32-lift-fl*.6],[145+head,-6-lift],[120+head,18-lift+fl*.6],[-14+head,1-lift]],0xffe169,0xffaa33);
+    }
+    if (outGlue) {
+      // Cup glued to his mouth with thick amber glycerin strands
+      const cx = -30 + head, cy = 8 - lift;
+      line(-35+head, -8-lift, cx, cy, 0xf1bd63, 12);
+      shape([[cx-18,cy-6],[cx+18,cy-6],[cx+13,cy+26],[cx-13,cy+26]],0xc8e8dc);
+      shape([[cx-13,cy+4],[cx+13,cy+4],[cx+10,cy+22],[cx-10,cy+22]],0xf1bd63);
+    }
+    if (outFrozen) {
+      // Translucent cyan ice block encasing the chemist + snowflakes
+      art.fillStyle(0x9ce8ff, .42).lineStyle(4 * s, 0xd9f7ff).fillRoundedRect(x + (-132 + head) * s, y + (-150 - lift) * s, 200 * s, 294 * s, 14 * s).strokeRoundedRect(x + (-132 + head) * s, y + (-150 - lift) * s, 200 * s, 294 * s, 14 * s);
+      line(-112+head, -132-lift, -68+head, -88-lift, 0xffffff, 4);
+      line(-104+head, -94-lift, -76+head, -66-lift, 0xffffff, 2.5);
+      if (!reducedMotion) {
+        for (let i = 0; i < 10; i++) {
+          const sy = ((this.elapsed * 60 + i * 47) % 340) - 180;
+          const sx = -160 + i * 44 + Math.sin(this.elapsed * 3 + i) * 14;
+          art.fillStyle(0xffffff, .8).fillCircle(x + sx * s, y + sy * s, 3 * s);
+        }
+      }
+    }
+    }
+    if (outEinstein || outEinsteinWin) {
+      // 1) Animated swirling spacetime portal opening smoothly
+      const portalOpen = cinPhase === 'result' ? 1 : Math.min(1, outT / .8);
+      const ease = 1 - (1 - portalOpen) ** 3;
+      const px = 210, py = 24;
+      const pw = 148 * ease, ph = 252 * ease;
+      art.fillStyle(outEinsteinWin ? 0x1e5c4a : 0x164a78, .55 * ease).fillEllipse(x + px * s, y + py * s, pw * s, ph * s);
+      art.fillStyle(outEinsteinWin ? 0x62e8a8 : 0x3ec8ff, .28 * ease).fillEllipse(x + px * s, y + py * s, pw * .76 * s, ph * .78 * s);
+      art.fillStyle(0xc8fbff, .22 * ease).fillEllipse(x + px * s, y + py * s, pw * .42 * s, ph * .46 * s);
+      art.lineStyle(5 * s, outEinsteinWin ? 0x7ef7b4 : 0x58d8ff, .95).strokeEllipse(x + px * s, y + py * s, pw * s, ph * s);
+      art.lineStyle(2.5 * s, 0xffe484, .85).strokeEllipse(x + px * s, y + py * s, pw * .86 * s, ph * .88 * s);
+      if (!reducedMotion && ease > .2) {
+        for (let i = 0; i < 10; i++) {
+          const ang = this.elapsed * 3.4 + i * Math.PI / 5;
+          const rx = px + Math.cos(ang) * (pw * .52);
+          const ry = py + Math.sin(ang) * (ph * .5);
+          art.fillStyle(i % 2 ? 0x9ef6ff : 0xffe078, .85).fillCircle(x + rx * s, y + ry * s, (2.4 + (i % 3)) * s);
+        }
+      }
+
+      // 2) Detailed 2D cartoon Albert Einstein stepping out of the portal!
+      if (cinPhase === 'result' || outT >= .6) {
+        const stepP = cinPhase === 'result' ? 1 : Math.min(1, (outT - .6) / .55);
+        const ex = Phaser.Math.Linear(px + 28, px - 14, 1 - (1 - stepP) ** 2);
+        // Tweed jacket + lapels + shirt + tie
+        shape([[ex-52,143],[ex-46,66],[ex-22,38],[ex+24,38],[ex+48,68],[ex+52,143]], 0x6b5647);
+        shape([[ex-22,38],[ex,78],[ex+24,38]], 0xf5f0df);
+        shape([[ex-6,48],[ex+6,48],[ex+4,88],[ex,96],[ex-4,88]], 0x3b4852);
+        shape([[ex-24,38],[ex-36,68],[ex-10,88],[ex-2,76]], 0x544236);
+        shape([[ex+24,38],[ex+36,68],[ex+10,88],[ex+2,76]], 0x544236);
+        rect(ex-11, 20, 22, 22, 0xd49672);
+        oval(ex-36, -16, 20, 24, ink);
+        oval(ex-36, -16, 13, 17, 0xe8ad84);
+        oval(ex+36, -16, 20, 24, ink);
+        oval(ex+36, -16, 13, 17, 0xe8ad84);
+        shape([
+          [ex-56,-4],[ex-68,-26],[ex-54,-38],[ex-64,-62],[ex-40,-66],[ex-34,-86],
+          [ex-12,-76],[ex+4,-90],[ex+20,-76],[ex+44,-84],[ex+46,-62],[ex+66,-56],
+          [ex+56,-34],[ex+68,-16],[ex+52,0],[ex+36,-10],[ex-36,-10]
+        ], 0xeceae2);
+        shape([
+          [ex-48,-24],[ex-54,-48],[ex-32,-56],[ex-18,-72],[ex+4,-68],[ex+26,-74],[ex+42,-54],[ex+52,-30],[ex+32,-34],[ex-30,-34]
+        ], 0xfaf9f5, 0xd4d1c7);
+        oval(ex, -16, 76, 86, ink);
+        oval(ex, -15, 68, 78, 0xc98b67);
+        oval(ex - 2, -18, 62, 70, 0xebb088);
+        line(ex-14, -40, ex+12, -40, 0xc28562, 2);
+        line(ex-10, -34, ex+8, -34, 0xc28562, 1.8);
+        shape([[ex-28,-29],[ex-6,-25],[ex-8,-19],[ex-30,-23]], 0xf5f4ee);
+        shape([[ex+4,-25],[ex+26,-29],[ex+28,-23],[ex+6,-19]], 0xf5f4ee);
+        oval(ex-16, -16, 15, 16, ink);
+        oval(ex+12, -16, 15, 16, ink);
+        oval(ex-16, -16, 11, 12, 0xfff8e4);
+        oval(ex+12, -16, 11, 12, 0xfff8e4);
+        oval(ex-19, -16, 5.5, 7, ink);
+        oval(ex+9, -16, 5.5, 7, ink);
+        oval(ex-3, -4, 18, 13, 0xf2be94);
+        shape([
+          [ex-30,10],[ex-22,2],[ex-4,4],[ex+16,2],[ex+26,10],
+          [ex+22,19],[ex+8,16],[ex-4,20],[ex-16,16],[ex-28,19]
+        ], 0xf6f5ef);
+
+        if (outEinsteinWin) {
+          // Proud smile + approving thumbs-up!
+          oval(ex-2, 20, 20, 8, 0x733934);
+          line(ex-36, 58, ex-68, 28, ink, 22);
+          line(ex-36, 58, ex-68, 28, 0x6b5647, 14);
+          oval(ex-72, 24, 22, 18, ink);
+          oval(ex-72, 24, 15, 12, 0xebb088);
+          shape([[ex-76,16],[ex-76,-4],[ex-66,-4],[ex-66,16]], 0xebb088);
+        } else {
+          // Chrono-blaster gun body, grip, brass barrel & glowing plasma core
+          const recoilG = einsteinZap && !reducedMotion ? Math.sin(this.elapsed * 45) * 4 : 0;
+          const gx = ex - 68 + recoilG, gy = 56;
+          line(ex - 36, 58, gx + 18, gy + 8, ink, 22);
+          line(ex - 36, 58, gx + 18, gy + 8, 0x6b5647, 14);
+          shape([[gx+6,gy+2],[gx+18,gy+2],[gx+22,gy+24],[gx+10,gy+24]], 0x3b484a);
+          shape([[gx-36,gy-10],[gx+20,gy-10],[gx+20,gy+8],[gx-36,gy+8]], 0x4b7078);
+          rect(gx-48, gy-6, 14, 10, 0xd49c48);
+          oval(gx-10, gy-1, 14, 10, einsteinZap ? 0xb8fcff : 0x5be0ff);
+          oval(gx+14, gy+10, 18, 16, ink);
+          oval(gx+14, gy+10, 12, 10, 0xebb088);
+          if (einsteinZap) {
+            const tipX = gx - 48, tipY = gy - 1;
+            const hitX = -32 + head, hitY = -14 - lift;
+            const midX = (tipX + hitX) / 2, midY = (tipY + hitY) / 2;
+            const j1 = reducedMotion ? 0 : Math.sin(this.elapsed * 52) * 10;
+            const j2 = reducedMotion ? 0 : Math.cos(this.elapsed * 44) * 10;
+            line(tipX, tipY, hitX, hitY, 0x5ce6ff, 14);
+            line(tipX, tipY, midX, midY + j1, 0xffffff, 5);
+            line(midX, midY + j1, hitX, hitY + j2 * .5, 0xffffff, 5);
+            oval(tipX, tipY, 22, 22, 0xc8fbff);
+            oval(hitX, hitY, 58 + Math.abs(j1) * 2, 58 + Math.abs(j2) * 2, 0x8ef6ff);
+            oval(hitX, hitY, 28, 28, 0xffffff);
+          }
+        }
+      }
+    }
+    if (outShades) {
+      // Deal With It sunglasses dropping from top onto goggles + confetti explosion!
+      const dropP = cinPhase === 'result' ? 1 : Math.min(1, outT / .72);
+      const sy = Phaser.Math.Linear(-230, -56 - lift, 1 - (1 - dropP) ** 3);
+      rect(-92+head, sy-14, 104, 7, 0x111517);
+      rect(-86+head, sy-10, 44, 24, 0x111517);
+      rect(-38+head, sy-10, 44, 24, 0x111517);
+      line(-80+head, sy+8, -64+head, sy-6, 0xffffff, 4);
+      line(-32+head, sy+8, -16+head, sy-6, 0xffffff, 4);
+      const colors = [0xffcf56, 0x68dc93, 0xff6b7a, 0x70d6ff, 0xc38fff];
+      for (let i = 0; i < 26; i++) {
+        const cy = ((this.elapsed * (95 + (i % 4) * 22) + i * 39) % 440) - 220;
+        const cx = -230 + (i * 37) % 460 + Math.sin(this.elapsed * 4 + i) * 16;
+        art.fillStyle(colors[i % colors.length], .92).fillRect(x + cx * s, y + cy * s, (8 + (i % 3) * 3) * s, (5 + (i % 2) * 4) * s);
+      }
+    }
+    if (outMoney) {
+      // Raining dollar bills & gold coins!
+      for (let i = 0; i < 18; i++) {
+        const my = ((this.elapsed * (85 + (i % 3) * 25) + i * 47) % 420) - 210;
+        const mx = -220 + (i * 49) % 440 + Math.sin(this.elapsed * 3.5 + i) * 18;
+        if (i % 3 === 0) {
+          oval(mx, my, 15, 15, 0xe8b931);
+          oval(mx, my, 9, 9, 0xffe478);
+        } else {
+          rect(mx - 16, my - 8, 32, 16, 0x4da857);
+          rect(mx - 12, my - 5, 24, 10, 0x76cc7d);
+          oval(mx, my, 7, 7, 0x2f7538);
+        }
+      }
+    }
+    if (outNobel) {
+      // Gold Nobel medal on crimson ribbon descending onto his chest + star sparkles!
+      const dropP = cinPhase === 'result' ? 1 : Math.min(1, outT / .78);
+      const my = Phaser.Math.Linear(-180, 74, 1 - (1 - dropP) ** 3);
+      line(-48+head, my-52, -26+head, my-6, 0xc43530, 8);
+      line(-6+head, my-52, -26+head, my-6, 0xc43530, 8);
+      oval(-26+head, my+10, 34, 34, ink);
+      oval(-26+head, my+10, 28, 28, 0xf2be38);
+      oval(-26+head, my+10, 20, 20, 0xffe484);
+      if (!reducedMotion) {
+        for (let i = 0; i < 8; i++) {
+          const ang = this.elapsed * 2 + i * Math.PI / 4;
+          const rad = 75 + Math.sin(this.elapsed * 5 + i) * 16;
+          oval(-34 + head + Math.cos(ang) * rad, -10 + Math.sin(ang) * rad * .7, 8, 8, i % 2 ? 0xffe484 : 0xffffff);
+        }
+      }
+    }
+    if (outSmoke) {
+      for (let i = 0; i < 12; i++) {
+        const rise = reducedMotion ? i / 12 : (this.elapsed * .55 + i / 12) % 1;
+        art.fillStyle(0xd8e2dc, (1 - rise * .6) * .55).fillEllipse(
+          x + (-140 + (i * 53) % 340 + Math.sin(rise * 5 + i) * 24) * s,
+          y + (130 - rise * 310) * s,
+          (60 + rise * 75) * s, (45 + rise * 55) * s
+        );
+      }
+    }
+    if (outFlood) {
+      const level = cinPhase === 'result' ? -8 : Phaser.Math.Linear(145, -8, Math.min(1, outT * 1.1));
+      art.fillStyle(0x4cb8d4, .58).fillRect(0, y + level * s, width, height);
+      // Yellow cartoon snorkel sticking up next to his goggles
+      line(18+head, -10-lift, 18+head, -95-lift, 0xffcc4d, 7);
+      line(18+head, -95-lift, 28+head, -95-lift, 0xffcc4d, 7);
+      if (!reducedMotion) {
+        for (let i = 0; i < 4; i++) {
+          const bp = (this.elapsed * 1.4 + i * .25) % 1;
+          art.lineStyle(2 * s, 0xe8fbff, 1 - bp).strokeCircle(x + (28 + head + Math.sin(bp * 8) * 6) * s, y + (-102 - lift - bp * 42) * s, (4 + i) * s);
+        }
+      }
+    }
+    if (playing && !einsteinDust) {
       for (const [index, hand] of laboratory.hands.entries()) {
         const left = index === 0;
         const shoulder = left ? -96 : 17;
         const reach = hand.gesturePoint ?? ((hand.pressed || hand.reaching > 0) ? hand.reachPoint : null);
         const scrub = hand.wiping && !reducedMotion ? Math.sin(this.elapsed * 22) * 26 : 0;
-        const victoryRaise = outVictory && !left;
+        const victoryRaise = (outKind === 'victory' || outShades) && !left;
         const suspenseTaste = cinSuspense && !cinEmptyPeek && !left;
         const mehShrug = outMeh;
+        const handsUp = outPolice || outMoney || outNobel;
+        const watchCheck = outWatch && left;
+        const gluePull = outGlue;
         const targetX = victoryRaise ? 76
+          : handsUp ? (left ? -128 : 72)
+          : watchCheck ? -52
+          : gluePull ? (left ? -58 : 2)
           : suspenseTaste ? 18
           : mehShrug ? (left ? -136 : 82)
           : hand.wiping ? 103 + scrub
           : hand.held ? (left ? 78 : 131)
           : reach ? (reach.x-x)/s : (left ? -116 : 58);
         const targetY = victoryRaise ? -66 - (reducedMotion ? 0 : Math.sin(this.elapsed * 5) * 8)
+          : handsUp ? -74
+          : watchCheck ? 18
+          : gluePull ? 18
           : suspenseTaste ? -10 - (reducedMotion ? 0 : Math.sin(outT * 4) * 5)
           : mehShrug ? 82
           : hand.wiping ? 132
@@ -491,7 +811,7 @@ class Lab extends Phaser.Scene {
         line(elbowX,elbowY,arm.x,arm.y,0xb8cebc,19);
         oval(elbowX,elbowY,19,19,0xb8cebc);
         if (victoryRaise || suspenseTaste) {
-          const cupColor = Phaser.Display.Color.GetColor(...liquidColor(laboratory.mix.dye));
+          const cupColor = Phaser.Display.Color.GetColor(...liquidColor(laboratory.mix));
           const cx = arm.x + 2, cy = arm.y - 34;
           shape([[cx-18,cy-18],[cx+18,cy-18],[cx+12,cy+14],[cx-12,cy+14]],0xc8e8dc);
           shape([[cx-13,cy-4],[cx+13,cy-4],[cx+9,cy+11],[cx-9,cy+11]],cupColor);
@@ -538,10 +858,16 @@ class Lab extends Phaser.Scene {
           oval(arm.x,arm.y-6,24,21,hand.item.color);
           line(arm.x,arm.y-6,hand.held ? neck : arm.x,hand.held ? arm.y+5 : arm.y-25,hand.item.color,9);
         }
+        if (watchCheck) {
+          oval(arm.x + 8, arm.y - 4, 18, 18, ink);
+          oval(arm.x + 8, arm.y - 4, 13, 13, 0xfff5d4);
+          line(arm.x + 8, arm.y - 4, arm.x + 8, arm.y - 9, ink, 2);
+          line(arm.x + 8, arm.y - 4, arm.x + 12, arm.y - 4, 0xd64538, 2);
+        }
         oval(arm.x,arm.y,24,20,ink);
         oval(arm.x,arm.y,17,14,0xf5bf87);
       }
-    } else {
+    } else if (!playing) {
       const handX = 89-recoil*29;
       const handY = reducedMotion ? 60 : 60+Math.sin(t*5)*7-recoil*42;
       line(12,56,52,92,ink,29);
@@ -571,8 +897,8 @@ class Lab extends Phaser.Scene {
 
     const flaskShape = (points,color) => shape(points.map(([a,b]) => [a,b-flaskRise]),color);
     if (playing) {
-      const { dye, spilled, draining } = laboratory.mix;
-      const liquid = Phaser.Display.Color.GetColor(...liquidColor(dye));
+      const { spilled, draining } = laboratory.mix;
+      const liquid = Phaser.Display.Color.GetColor(...liquidColor(laboratory.mix));
       // Scorch mark on counter after a spill+burner explosion
       if (laboratory.scorch > .02) {
         art.fillStyle(0x1f1918, .72 * laboratory.scorch).fillEllipse(x + 103 * s, y + 148 * s, 128 * s, 16 * s);
@@ -618,14 +944,24 @@ class Lab extends Phaser.Scene {
     }
     flaskShape([[93,75],[112,75],[112,99],[140,129],[135,140],[69,140],[66,130],[93,99]],0xbddecc);
     if (playing) {
-      const { total, dye, foam, spilling } = laboratory.mix;
+      const { total, foam, spilling, evaporating } = laboratory.mix;
       const surface = 136-total/capacity*31;
       const edge = 9+(surface-99)*.83;
-      const liquid = Phaser.Display.Color.GetColor(...liquidColor(dye));
+      const liquid = Phaser.Display.Color.GetColor(...liquidColor(laboratory.mix));
       if (total > 0) flaskShape([[103-edge,surface],[103+edge,surface],[134,135],[72,135]],liquid);
       if (foam > .5) oval(103,surface-flaskRise,edge*1.9,Math.min(18,foam*.32),0xeef5d9);
       if (total > 0 && laboratory.stirring) {
         oval(103+Math.sin(this.elapsed*18)*edge*.35,surface-flaskRise,edge*.9,3,0xeef5d9);
+      }
+      if (evaporating && !reducedMotion) {
+        for (let i = 0; i < 5; i++) {
+          const sp = (this.elapsed * 1.1 + i * .2) % 1;
+          art.fillStyle(0xeaf5ef, (1 - sp) * .58).fillEllipse(
+            x + (103 + Math.sin(sp * 7 + i * 2) * 14) * s,
+            y + (68 - flaskRise - sp * 78) * s,
+            (10 + sp * 22) * s, (8 + sp * 16) * s
+          );
+        }
       }
       if (spilling) {
         const wave = reducedMotion ? 0 : Math.sin(this.elapsed * 26) * 2;
@@ -672,14 +1008,15 @@ class Lab extends Phaser.Scene {
           );
         }
       }
-      const firstBottle = width < 700 ? -222 : width < 1450 ? -234 : -350;
+      const firstBottle = width < 700 ? -245 : width < 1450 ? -268 : -368;
+      const bottleStep = width < 700 ? 50 : width < 1450 ? 52 : 58;
       for (const [index, item] of laboratory.items.entries()) {
         if (laboratory.hands.some(hand => hand.item === item)) continue;
         if (item.id === 'letter' && laboratory.letterAshTime > 0) continue;
         const rod = item.id === 'stirrer';
         const rag = item.id === 'cloth';
         const doc = item.id === 'letter';
-        let a = rod ? -214 : rag ? -266 : doc ? -10 : firstBottle+index*65;
+        let a = rod ? -214 : rag ? -266 : doc ? -10 : firstBottle+index*bottleStep;
         let b = rod ? 114 : rag ? 119 : doc ? 120 : -241;
         let angle = -.59;
         if (item.position) {

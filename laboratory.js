@@ -2,10 +2,12 @@ import { createMixtureModel, ingredientIds } from './mixture-model.js';
 import { createMixtureView, iconSvg } from './mixture-view.js';
 
 const ingredients = [
-  { id: 'water', name: 'Agua', color: 0x7dcced, flow: 32, description: 'Aumenta el volumen y diluye el color.' },
-  { id: 'dye', name: 'Colorante', color: 0xac83eb, flow: 10, description: 'Vuelve violeta la mezcla.' },
-  { id: 'glycerin', name: 'Glicerina', color: 0xf1bd63, flow: 18, description: 'Espesa la mezcla y hace que la espuma dure más.' },
-  { id: 'reagent', name: 'Reactivo ficticio', color: 0x9bd67a, flow: 16, description: 'Sube la temperatura, genera espuma y es inflamable si se derrama.' },
+  { id: 'water', name: 'Agua', color: 0x7dcced, flow: 32, description: 'Aumenta el volumen, diluye y se evapora si supera 38 °C.' },
+  { id: 'red', name: 'Rojo', color: 0xe85d56, flow: 10, description: 'Colorante primario rojo. Con azul da violeta; con amarillo da naranja.' },
+  { id: 'blue', name: 'Azul', color: 0x4c8fe6, flow: 10, description: 'Colorante primario azul. Con amarillo da verde; con rojo da violeta.' },
+  { id: 'yellow', name: 'Amarillo', color: 0xf2d352, flow: 10, description: 'Colorante primario amarillo. Con azul da verde; con rojo da naranja.' },
+  { id: 'glycerin', name: 'Glicerina', color: 0xf1bd63, flow: 18, description: 'Espesa la mezcla y prolonga la espuma. En exceso deja todo pegado.' },
+  { id: 'reagent', name: 'Reactivo ficticio', color: 0x9bd67a, flow: 16, description: 'Sube temperatura, genera espuma y es inflamable si se derrama.' },
 ];
 
 const stirrer = {
@@ -27,42 +29,180 @@ const format = new Intl.NumberFormat('es', { minimumFractionDigits: 1, maximumFr
 const whole = new Intl.NumberFormat('es', { maximumFractionDigits: 0 });
 const ml = amount => `${format.format(amount)} mL`;
 
+const difficulties = {
+  easy: { label: 'Fácil', factor: 1.45 },
+  medium: { label: 'Medio', factor: 1.0 },
+  hard: { label: 'Difícil', factor: .72 },
+};
+
 const challenges = [
   {
     id: 'violet-base',
-    title: 'Encargo I · Tinte Violeta Base',
-    story: 'El laboratorio solicita una muestra violeta estable sin derramar ni una gota sobre la mesa.',
-    targets: { total: { min: 110, max: 180 }, dye: { min: 8, max: 16 }, noSpill: true },
+    title: 'Encargo I · Poción Violeta',
+    story: 'Combina rojo y azul en agua para lograr un tono violeta estable sin derramar nada.',
+    baseTime: 75,
+    targets: { total: { min: 110, max: 180 }, color: { key: 'violeta', label: 'Violeta (Rojo + Azul)' }, dye: { min: 8, max: 20 }, noSpill: true },
   },
   {
-    id: 'warm-infusion',
-    title: 'Encargo II · Infusión Tibia',
-    story: 'Calienta la mezcla con el mechero hasta la banda térmica. Si te pasas, abre la ventana para enfriar con viento.',
-    targets: { total: { min: 100, max: 160 }, temperature: { min: 28, max: 34 }, noSpill: true },
+    id: 'orange-warm',
+    title: 'Encargo II · Infusión Naranja Tibia',
+    story: 'Prepara una mezcla naranja (rojo + amarillo) y caliéntala hasta la banda tibia sin hervirla.',
+    baseTime: 95,
+    targets: { total: { min: 100, max: 160 }, color: { key: 'naranja', label: 'Naranja (Rojo + Amarillo)' }, temperature: { min: 28, max: 34 }, noSpill: true },
   },
   {
-    id: 'controlled-foam',
-    title: 'Encargo III · Espuma Controlada',
-    story: 'Genera espuma con reactivo y mantenla en rango usando glicerina, varilla o la brisa de la ventana.',
-    targets: { foam: { min: 20, max: 38 }, temperature: { min: 22, max: 36 }, noSpill: true },
+    id: 'emerald-foam',
+    title: 'Encargo III · Espuma Esmeralda',
+    story: 'Crea color verde (azul + amarillo) con espuma controlada usando reactivo, glicerina y varilla.',
+    baseTime: 90,
+    targets: { color: { key: 'verde', label: 'Verde (Azul + Amarillo)' }, foam: { min: 20, max: 38 }, temperature: { min: 22, max: 36 }, noSpill: true },
   },
   {
-    id: 'tempered-reaction',
-    title: 'Encargo IV · Reacción Templada',
-    story: 'Equilibra volumen, temperatura y espuma simultáneamente. Usa la válvula de drenaje si excedes el volumen.',
-    targets: { total: { min: 140, max: 210 }, temperature: { min: 32, max: 40 }, foam: { min: 12, max: 28 }, noSpill: true },
+    id: 'crimson-reaction',
+    title: 'Encargo IV · Reacción Carmesí',
+    story: 'Equilibra volumen, calor y espuma en un compuesto rojo intenso. Usa el drenaje o la ventana si te pasas.',
+    baseTime: 115,
+    targets: { total: { min: 130, max: 200 }, color: { key: 'rojo', label: 'Rojo' }, temperature: { min: 32, max: 39 }, foam: { min: 12, max: 28 }, noSpill: true },
   },
   {
-    id: 'violet-elixir',
-    title: 'Encargo V · Elixir Violeta Tibio',
-    story: 'Logra el tono violeta y calor ideal manteniendo la espuma baja y la mesa impecable.',
-    targets: { total: { min: 150, max: 220 }, dye: { min: 10, max: 16 }, temperature: { min: 29, max: 35 }, foam: { max: 10 }, noSpill: true },
+    id: 'azure-elixir',
+    title: 'Encargo V · Elixir Azul Caliente',
+    story: 'Alcanza alta temperatura en tono azul puro manteniendo la espuma baja y controlando la evaporación.',
+    baseTime: 125,
+    targets: { total: { min: 140, max: 210 }, color: { key: 'azul', label: 'Azul' }, temperature: { min: 34, max: 41 }, foam: { max: 10 }, noSpill: true },
   },
   {
-    id: 'master-formula',
-    title: 'Encargo VI · Fórmula Maestra',
-    story: 'Prueba final de sistemas continuos: domina las cuatro variables al mismo tiempo sin accidentes.',
-    targets: { total: { min: 180, max: 230 }, dye: { min: 8, max: 14 }, temperature: { min: 34, max: 42 }, foam: { min: 24, max: 42 }, noSpill: true },
+    id: 'master-violet',
+    title: 'Encargo VI · Fórmula Maestra Violeta',
+    story: 'Prueba final: domina color violeta, volumen, temperatura y espuma antes de que se agote el reloj.',
+    baseTime: 145,
+    targets: { total: { min: 170, max: 230 }, color: { key: 'violeta', label: 'Violeta (Rojo + Azul)' }, temperature: { min: 34, max: 42 }, foam: { min: 22, max: 40 }, noSpill: true },
+  },
+];
+
+const victoryCatalog = [
+  {
+    kind: 'victory-shades', name: 'Victoria · Lentes oscuros y confeti',
+    how: 'Supera un encargo: caen lentes oscuros estilo «Deal With It», explota confeti y suena música.',
+    title: '¡FÓRMULA CON ESTILO!', sub: 'Lentes puestos, confeti al aire y química impecable.',
+    sound: 'funk', suspenseDur: 1.3, actionDur: 3.0,
+  },
+  {
+    kind: 'victory-einstein', name: 'Victoria · Einstein te felicita',
+    how: 'Supera un encargo rápido (sobrando más del 45 % del tiempo).',
+    title: '¡VELOCIDAD RELATIVISTA!', sub: 'Einstein abrió un portal solo para felicitarte por tu rapidez.',
+    sound: 'victory', suspenseDur: 1.0, actionDur: 3.6,
+  },
+  {
+    kind: 'victory-money', name: 'Victoria · Lluvia de dinero',
+    how: 'Supera un encargo con fórmula patentable: llueven billetes y monedas de oro.',
+    title: '¡PATENTE MILLONARIA!', sub: 'Tu fórmula vale oro: llueven billetes en todo el laboratorio.',
+    sound: 'cash', suspenseDur: 1.3, actionDur: 3.0,
+  },
+  {
+    kind: 'victory-nobel', name: 'Victoria · Premio Nobel de Química',
+    how: 'Completa retos avanzados o todos los encargos: cae la medalla de oro bajo un reflector.',
+    title: '¡PREMIO NOBEL DE QUÍMICA!', sub: 'Reflector dorado y medalla al cuello por dominio total del modelo.',
+    sound: 'nobel', suspenseDur: 1.3, actionDur: 3.2,
+  },
+  {
+    kind: 'victory', name: 'Victoria · Brindis clásico',
+    how: 'Sirve una mezcla limpia y estable en modo libre.',
+    title: '¡EXCELENTE FÓRMULA!', sub: 'El químico alza la copa orgulloso por tu mezcla.',
+    sound: 'victory', suspenseDur: 1.3, actionDur: 2.5,
+  },
+];
+
+const deathCatalog = [
+  {
+    kind: 'explode', name: 'Explosión térmica / ignición',
+    how: 'Supera 46 °C o derrama reactivo con el mechero encendido.',
+    title: '¡BOOM! MEZCLA INESTABLE', sub: 'La reacción superó el límite y le explotó en la cara.',
+    sound: 'explode', suspenseDur: 1.3, actionDur: 2.3,
+  },
+  {
+    kind: 'smoke', name: 'Asfixia por vapor y humo',
+    how: 'Calienta agua sobre 38 °C hasta evaporar más de 26 mL de vapor.',
+    title: '¡CAMARA DE HUMO!', sub: 'El agua evaporada llenó todo el laboratorio de vapor denso.',
+    sound: 'fail', suspenseDur: 1.1, actionDur: 2.3,
+  },
+  {
+    kind: 'radiation', name: 'Radiación verde mutante',
+    how: 'Mezcla color Verde (azul + amarillo) con más de 22 % de reactivo.',
+    title: '¡RADIACIÓN EXTREMA!', sub: 'La mezcla verde brilló tanto que se le vio el esqueleto en rayos X.',
+    sound: 'toxic', suspenseDur: 1.4, actionDur: 2.5,
+  },
+  {
+    kind: 'police', name: 'Redada policial',
+    how: 'Crea una mezcla sospechosa: violeta u oscuro (>24 % colorante) + reactivo + glicerina.',
+    title: '¡MANOS ARRIBA!', sub: 'Llegó la policía científica y clausuró el laboratorio clandestino.',
+    sound: 'police', suspenseDur: 1.4, actionDur: 2.5,
+  },
+  {
+    kind: 'frozen', name: 'Congelado por la ventana',
+    how: 'Deja la ventana abierta más de 10 s y sirve agua fría (< 21,8 °C).',
+    title: '¡HIPOTERMIA INSTANTÁNEA!', sub: 'La brisa helada de la ventana convirtió al químico en un cubo de hielo.',
+    sound: 'frozen', suspenseDur: 1.3, actionDur: 2.4,
+  },
+  {
+    kind: 'fire-breath', name: 'Aliento de dragón',
+    how: 'Sirve una mezcla hirviendo justo entre 42 °C y 46 °C.',
+    title: '¡ALIENTO DE DRAGÓN!', sub: 'Estaba tan caliente que escupió una llamarada por todo el laboratorio.',
+    sound: 'explode', suspenseDur: 1.3, actionDur: 2.4,
+  },
+  {
+    kind: 'glue-stuck', name: 'Pegado por glicerina',
+    how: 'Usa más de 42 % de glicerina en la mezcla.',
+    title: '¡PEGADO COMO ESTATUA!', sub: 'Demasiada glicerina: el matraz se quedó pegado a su cara.',
+    sound: 'fail', suspenseDur: 1.3, actionDur: 2.3,
+  },
+  {
+    kind: 'alien', name: 'Abducción alienígena',
+    how: 'Combina >20 % reactivo + espuma media (18–46 mL) + colorante (>10 %).',
+    title: '¡CONTACTO EXTRATERRESTRE!', sub: 'La fórmula atrajo un rayo OVNI y al químico le salieron antenas.',
+    sound: 'alien', suspenseDur: 1.4, actionDur: 2.5,
+  },
+  {
+    kind: 'flood', name: 'Inundación total',
+    how: 'Derrama más de 85 mL en la mesa antes de pulsar Listo.',
+    title: '¡LABORATORIO INUNDADO!', sub: 'El agua subió hasta el techo y el químico tuvo que sacar el snorkel.',
+    sound: 'foam', suspenseDur: 1.2, actionDur: 2.4,
+  },
+  {
+    kind: 'toxic', name: 'Intoxicación química',
+    how: 'Supera 32 % de reactivo o 35 % de colorante sin diluir.',
+    title: '¡INTOXICACIÓN QUÍMICA!', sub: 'El químico probó un concentrado demasiado fuerte y se puso verde.',
+    sound: 'toxic', suspenseDur: 1.4, actionDur: 2.4,
+  },
+  {
+    kind: 'foam-blast', name: 'Erupción de espuma',
+    how: 'Supera 48 mL de espuma al evaluar.',
+    title: '¡ERUPCIÓN DE ESPUMA!', sub: 'La espuma cubrió al químico por completo. Usa la varilla o la ventana.',
+    sound: 'foam', suspenseDur: 1.2, actionDur: 2.3,
+  },
+  {
+    kind: 'empty-bacteria', name: 'Bacteria en el ojo',
+    how: 'Pulsa Listo con el matraz vacío.',
+    title: '¡INFECCIÓN OCULAR!', sub: 'Se asomó al matraz vacío y una bacteria le saltó directo al ojo.',
+    sound: 'toxic', suspenseDur: 1.2, actionDur: 2.3,
+  },
+  {
+    kind: 'empty-meh', name: 'Cara de «meh»',
+    how: 'Pulsa Listo con el matraz vacío (alterna con la bacteria).',
+    title: '...¿Y LA MEZCLA?', sub: 'Miró dentro del matraz vacío, no vio nada y puso cara de «meh».',
+    sound: 'fail', suspenseDur: 1.1, actionDur: 2.0,
+  },
+  {
+    kind: 'timeout-einstein', name: 'Einstein rompe-tiempo',
+    how: 'Deja que se acabe el tiempo en un encargo.',
+    title: '¡ROMPISTE EL ESPACIO-TIEMPO!', sub: 'Einstein abrió un portal, te recordó la relatividad y te desintegró en polvito.',
+    sound: 'alien', suspenseDur: .45, actionDur: 4.8,
+  },
+  {
+    kind: 'timeout-watch', name: 'Reloj decepcionado',
+    how: 'Deja que se acabe el tiempo en un encargo (alterna con Einstein).',
+    title: 'TIEMPO AGOTADO', sub: 'El químico miró su reloj decepcionado... el cliente ya se fue.',
+    sound: 'fail', suspenseDur: .8, actionDur: 2.2,
   },
 ];
 
@@ -93,6 +233,13 @@ function checkCriterion(value, target) {
   return 'ok';
 }
 
+function formatClock(seconds) {
+  const s = Math.max(0, Math.ceil(seconds));
+  const min = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${min}:${String(rem).padStart(2, '0')}`;
+}
+
 export function createLaboratory(onSound = () => {}) {
   const get = id => document.getElementById(id);
   const root = get('laboratory');
@@ -104,22 +251,26 @@ export function createLaboratory(onSound = () => {}) {
   const serve = get('lab-serve');
   const winButton = get('lab-window');
   const details = get('lab-details');
+  const deathsDialog = get('deaths');
+  const deathsList = get('deaths-list');
   const rack = get('lab-rack');
   const feedback = get('lab-feedback');
   const goalTitle = get('lab-goal-title');
   const goalStory = get('lab-goal-story');
   const criteriaList = get('lab-criteria');
   const progressBadge = get('lab-progress');
+  const timerBadge = get('lab-timer');
   const rankBadge = get('lab-rank');
   const openLetterBtn = get('lab-open-letter');
   const cancelChallenge = get('lab-cancel-challenge');
   const volumeLabel = get('lab-volume');
 
-  // Torn parchment letter modal & eye-peek card
   const letterModal = get('lab-letter-modal');
   const letterTitle = get('letter-title');
   const letterStory = get('letter-story');
   const letterTargets = get('letter-targets');
+  const letterTimeNote = get('letter-time-note');
+  const letterDiffButtons = [...document.querySelectorAll('[data-difficulty]')];
   const letterAccept = get('letter-accept');
   const letterNext = get('letter-next');
   const letterFree = get('letter-free');
@@ -129,8 +280,8 @@ export function createLaboratory(onSound = () => {}) {
   const peekStory = get('peek-story');
   const peekTargets = get('peek-targets');
 
-  // Cinematic result overlay
   const cinemaCard = get('lab-cinema-card');
+  const speechBubble = get('lab-speech');
   const cinemaTitle = get('cinema-title');
   const cinemaSub = get('cinema-sub');
   const cinemaStats = get('cinema-stats');
@@ -181,9 +332,14 @@ export function createLaboratory(onSound = () => {}) {
   let aim = mixer;
   let active = false;
   let assisted = false;
+  let difficulty = 'medium';
   let emptyGag = 0;
+  let timeoutGag = 0;
+  let victoryCycle = 0;
   let challenge = -1;
+  let timeLeft = 0;
   let previewIndex = 0;
+  let previewReturnToMenu = false;
   let burning = false;
   let draining = false;
   let windowOpen = false;
@@ -192,7 +348,7 @@ export function createLaboratory(onSound = () => {}) {
   let letterBurn = 0;
   let letterAshTime = 0;
   let letterEyeLatch = false;
-  let cinematic = null; // { kind, phase: 'suspense'|'action'|'result', elapsed, suspenseDur, actionDur, title, sub, sound, passed }
+  let cinematic = null;
   let mixerBounds;
   let spillBounds;
   let eyeBounds;
@@ -200,6 +356,10 @@ export function createLaboratory(onSound = () => {}) {
 
   function currentChallenge() {
     return challenge >= 0 ? challenges[challenge] : null;
+  }
+
+  function challengeTimeFor(ch, diff = difficulty) {
+    return Math.round(ch.baseTime * (difficulties[diff]?.factor ?? 1));
   }
 
   function nextUncompletedIndex(from = 0) {
@@ -252,6 +412,11 @@ export function createLaboratory(onSound = () => {}) {
 
   function renderLetterTargets(container, ch) {
     container.replaceChildren();
+    if (ch.targets.color) {
+      const li = document.createElement('li');
+      li.innerHTML = `${iconSvg('dye', 'chip-icon')}<strong>Color:</strong> ${ch.targets.color.label}`;
+      container.append(li);
+    }
     for (const key of ['total', 'dye', 'temperature', 'foam']) {
       const target = ch.targets[key];
       if (!target) continue;
@@ -267,13 +432,24 @@ export function createLaboratory(onSound = () => {}) {
     }
   }
 
+  function syncDifficultyButtons() {
+    for (const btn of letterDiffButtons) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.difficulty === difficulty));
+    }
+  }
+
   function populateLetterModal() {
     const ch = challenges[previewIndex];
     const isActiveThis = challenge === previewIndex;
     const isDone = completed.has(ch.id);
+    const secs = challengeTimeFor(ch);
     letterTitle.textContent = `${ch.title}${isDone ? ' (Completado)' : ''}`;
     letterStory.textContent = ch.story;
     renderLetterTargets(letterTargets, ch);
+    if (letterTimeNote) {
+      letterTimeNote.innerHTML = `${iconSvg('clock', 'chip-icon')}<span>Tiempo límite (${difficulties[difficulty].label}): <strong>${formatClock(secs)}</strong></span>`;
+    }
+    syncDifficultyButtons();
     letterAccept.hidden = isActiveThis;
     letterAccept.textContent = challenge < 0 ? 'Aceptar este reto' : 'Cambiar a este reto';
     letterFree.hidden = challenge < 0;
@@ -296,11 +472,20 @@ export function createLaboratory(onSound = () => {}) {
     const idx = challenge >= 0 ? challenge : previewIndex;
     const ch = challenges[idx];
     peekTitle.textContent = ch.title;
-    peekStory.textContent = challenge < 0
-      ? `${ch.story} (Haz clic en "Leer carta" o doble clic en la carta para aceptarlo)`
-      : ch.story;
+    peekStory.textContent = ch.story;
     renderLetterTargets(peekTargets, ch);
     letterPeek.hidden = false;
+  }
+
+  function renderTimer() {
+    if (!timerBadge) return;
+    if (challenge < 0) {
+      timerBadge.hidden = true;
+      return;
+    }
+    timerBadge.hidden = false;
+    timerBadge.innerHTML = `${iconSvg('clock', 'badge-icon')}<span>${formatClock(timeLeft)}</span>`;
+    timerBadge.dataset.status = timeLeft <= 7 ? 'danger' : timeLeft <= 15 ? 'low' : 'ok';
   }
 
   function resetToFreeMode(message = '') {
@@ -347,10 +532,12 @@ export function createLaboratory(onSound = () => {}) {
       ...config,
       phase: 'suspense',
       elapsed: 0,
+      firedLaser: false,
     };
     root.classList.add('is-cinematic');
     cinemaCard.hidden = true;
     cinemaFormulas.hidden = true;
+    if (speechBubble) speechBubble.hidden = true;
     onSound('suspense');
   }
 
@@ -363,10 +550,10 @@ export function createLaboratory(onSound = () => {}) {
     const rows = [
       ['Tiempo simulado', `${format.format(state.time)} s`],
       ['Volumen final / máx.', `${ml(state.total)} / ${ml(st.maxVolume)}`],
+      ['Color resultante', `${state.colorLabel} (${format.format(state.dye)} %)`],
       ['Temperatura final / máx.', `${format.format(state.temperature)} °C / ${format.format(st.maxTemp)} °C`],
       ['Espuma final / máx.', `${ml(state.foam)} / ${ml(st.maxFoam)}`],
-      ['Colorante final', `${format.format(state.dye)} %`],
-      ['Derramado total', ml(st.totalSpilled)],
+      ['Evaporado / Derramado', `${ml(st.totalEvaporated)} / ${ml(st.totalSpilled)}`],
       ['Ventana abierta', `${format.format(st.windowTime)} s`],
     ];
     cinemaStats.replaceChildren();
@@ -377,7 +564,10 @@ export function createLaboratory(onSound = () => {}) {
       dd.textContent = v;
       cinemaStats.append(dt, dd);
     }
-    cinemaContinue.textContent = cinematic.passed && challenge >= 0 ? 'Siguiente reto' : 'Continuar';
+    cinemaContinue.textContent = previewReturnToMenu
+      ? 'Volver a galería'
+      : cinematic.passed && challenge >= 0 ? 'Siguiente reto' : 'Continuar';
+    cinemaRetry.hidden = previewReturnToMenu;
     cinemaCard.hidden = false;
   }
 
@@ -386,8 +576,17 @@ export function createLaboratory(onSound = () => {}) {
     cinematic = null;
     root.classList.remove('is-cinematic');
     cinemaCard.hidden = true;
+    if (speechBubble) speechBubble.hidden = true;
+    if (previewReturnToMenu) {
+      previewReturnToMenu = false;
+      setActive(false);
+      deathsDialog?.showModal();
+      return;
+    }
     if (mode === 'retry') {
       empty();
+      if (challenge >= 0) timeLeft = challengeTimeFor(challenges[challenge]);
+      renderTimer();
     } else if (mode === 'continue') {
       if (wasPassed && challenge >= 0) {
         const nextIdx = nextUncompletedIndex(challenge + 1);
@@ -395,6 +594,8 @@ export function createLaboratory(onSound = () => {}) {
         empty();
       } else {
         empty();
+        if (challenge >= 0) timeLeft = challengeTimeFor(challenges[challenge]);
+        renderTimer();
       }
     }
   }
@@ -424,6 +625,20 @@ export function createLaboratory(onSound = () => {}) {
     });
   }
 
+  function triggerDeath(kind) {
+    const def = deathCatalog.find(d => d.kind === kind);
+    if (!def) return;
+    startCinematic({ ...def, passed: false });
+  }
+
+  function previewCinematic(def, passed = false) {
+    if (!def) return;
+    if (deathsDialog?.open) deathsDialog.close();
+    previewReturnToMenu = true;
+    setActive(true);
+    startCinematic({ ...def, passed });
+  }
+
   function dropItem(hand, point) {
     if (!hand?.item || !point) return;
     const { item } = hand;
@@ -437,6 +652,7 @@ export function createLaboratory(onSound = () => {}) {
     hand.reaching = .42;
     if (item === letterObj) {
       letterBurn = 0;
+      letterEyeLatch = false;
       updateLetterPeek(false);
     }
     syncHands();
@@ -493,6 +709,15 @@ export function createLaboratory(onSound = () => {}) {
       return;
     }
 
+    if (activeChallenge.targets.color) {
+      const ok = state.colorKey === activeChallenge.targets.color.key;
+      const chip = document.createElement('span');
+      chip.className = 'criterion-chip';
+      chip.dataset.status = ok ? 'ok' : 'low';
+      chip.innerHTML = `${iconSvg('dye', 'chip-icon')}<strong>Color</strong> <span>${state.colorLabel} / ${activeChallenge.targets.color.key}</span> ${iconSvg(ok ? 'check' : 'up', 'chip-arrow')}`;
+      criteriaList.append(chip);
+    }
+
     for (const key of ['total', 'dye', 'temperature', 'foam']) {
       const target = activeChallenge.targets[key];
       if (!target) continue;
@@ -523,6 +748,7 @@ export function createLaboratory(onSound = () => {}) {
     challenge = index;
     const activeChallenge = currentChallenge();
     if (activeChallenge) {
+      timeLeft = challengeTimeFor(activeChallenge);
       const doneMark = completed.has(activeChallenge.id) ? ' · Completado' : '';
       goalTitle.textContent = `${activeChallenge.title}${doneMark}`;
       goalStory.textContent = assisted
@@ -533,6 +759,7 @@ export function createLaboratory(onSound = () => {}) {
       openLetterBtn.classList.remove('primary');
       view.setTargets(assisted ? activeChallenge.targets : null);
     } else {
+      timeLeft = 0;
       goalTitle.textContent = 'Estás en modo libre';
       goalStory.textContent = '¿Quieres hacer retos? Lee la carta de la mesa (o acércala a los ojos) para aceptar un encargo.';
       cancelChallenge.hidden = true;
@@ -541,6 +768,7 @@ export function createLaboratory(onSound = () => {}) {
       view.setTargets(null);
     }
     renderProgress();
+    renderTimer();
     renderCriteria();
   }
 
@@ -577,52 +805,24 @@ export function createLaboratory(onSound = () => {}) {
     servePress = .28;
     onSound('button');
     const mix = model.state;
-    if (mix.total < 1) {
-      const bacteria = emptyGag % 2 === 0;
-      emptyGag++;
-      startCinematic(bacteria
-        ? {
-            kind: 'empty-bacteria', suspenseDur: 1.4, actionDur: 2.3,
-            title: '¡INFECCIÓN OCULAR!',
-            sub: 'Se asomó al matraz vacío y una bacteria oportunista le saltó directo al ojo.',
-            sound: 'toxic', passed: false,
-          }
-        : {
-            kind: 'empty-meh', suspenseDur: 1.3, actionDur: 2.0,
-            title: '...¿Y LA MEZCLA?',
-            sub: 'Miró dentro del matraz vacío, no encontró absolutamente nada y puso cara de «meh».',
-            sound: 'fail', passed: false,
-          });
-      return;
-    }
 
-    if (mix.temperature > 46 || (mix.reagentPct > 38 && mix.temperature > 38)) {
-      startCinematic({
-        kind: 'explode', suspenseDur: 1.5, actionDur: 2.3,
-        title: '¡BOOM! MEZCLA INESTABLE',
-        sub: 'La reacción superó el límite térmico y le explotó en la cara.',
-        sound: 'explode', passed: false,
-      });
+    if (mix.total < 1) {
+      const kind = emptyGag % 2 === 0 ? 'empty-bacteria' : 'empty-meh';
+      emptyGag++;
+      triggerDeath(kind);
       return;
     }
-    if (mix.reagentPct > 32 || mix.dye > 35) {
-      startCinematic({
-        kind: 'toxic', suspenseDur: 1.5, actionDur: 2.4,
-        title: '¡INTOXICACIÓN QUÍMICA!',
-        sub: 'El químico probó un concentrado demasiado fuerte y se puso verde.',
-        sound: 'toxic', passed: false,
-      });
-      return;
-    }
-    if (mix.foam > 48) {
-      startCinematic({
-        kind: 'foam-blast', suspenseDur: 1.3, actionDur: 2.3,
-        title: '¡ERUPCIÓN DE ESPUMA!',
-        sub: 'La espuma cubrió al químico. Usa la varilla o la ventana para bajarla.',
-        sound: 'foam', passed: false,
-      });
-      return;
-    }
+    if (mix.spilled > 85) { triggerDeath('flood'); return; }
+    if (mix.temperature > 46 || (mix.reagentPct > 38 && mix.temperature > 38)) { triggerDeath('explode'); return; }
+    if (mix.evaporated > 22) { triggerDeath('smoke'); return; }
+    if (mix.colorKey === 'verde' && mix.reagentPct > 22) { triggerDeath('radiation'); return; }
+    if ((mix.colorKey === 'violeta' || mix.colorKey === 'oscuro') && mix.dye > 24 && mix.reagentPct > 15 && mix.glycerinPct > 12) { triggerDeath('police'); return; }
+    if (mix.temperature >= 42 && mix.temperature <= 46) { triggerDeath('fire-breath'); return; }
+    if (mix.glycerinPct > 42) { triggerDeath('glue-stuck'); return; }
+    if (model.stats.windowTime >= 10 && mix.temperature <= 21.8 && mix.dye < 6) { triggerDeath('frozen'); return; }
+    if (mix.reagentPct > 20 && mix.foam >= 18 && mix.foam <= 46 && mix.dye >= 10) { triggerDeath('alien'); return; }
+    if (mix.reagentPct > 32 || mix.dye > 35) { triggerDeath('toxic'); return; }
+    if (mix.foam > 48) { triggerDeath('foam-blast'); return; }
 
     const activeChallenge = currentChallenge();
     if (!activeChallenge) {
@@ -637,7 +837,7 @@ export function createLaboratory(onSound = () => {}) {
         startCinematic({
           kind: 'victory', suspenseDur: 1.5, actionDur: 2.4,
           title: '¡EXCELENTE FÓRMULA!',
-          sub: mix.dye >= 8 ? 'El químico brinda orgulloso por ese toque violeta.' : 'El químico celebra una mezcla bajo control.',
+          sub: `Mezcla color ${mix.colorLabel.toLowerCase()} estable y bajo control.`,
           sound: 'victory', passed: true,
         });
       }
@@ -645,6 +845,9 @@ export function createLaboratory(onSound = () => {}) {
     }
 
     const issues = [];
+    if (activeChallenge.targets.color && mix.colorKey !== activeChallenge.targets.color.key) {
+      issues.push(`color debe ser ${activeChallenge.targets.color.key} (actual: ${mix.colorLabel.toLowerCase()})`);
+    }
     for (const key of ['total', 'dye', 'temperature', 'foam']) {
       const target = activeChallenge.targets[key];
       if (!target) continue;
@@ -659,18 +862,26 @@ export function createLaboratory(onSound = () => {}) {
     if (issues.length === 0) {
       const firstClear = !completed.has(activeChallenge.id);
       completed.add(activeChallenge.id);
-      const earned = firstClear ? 150 : 50;
+      const diffBonus = difficulty === 'hard' ? 50 : difficulty === 'medium' ? 20 : 0;
+      const earned = (firstClear ? 150 : 50) + diffBonus;
       score += earned;
       renderProgress();
       goalTitle.textContent = `${activeChallenge.title} · Completado`;
       const allDone = completed.size === challenges.length;
+      const fastClear = timeLeft / challengeTimeFor(activeChallenge) >= .45;
+      const chosenKind = allDone
+        ? 'victory-nobel'
+        : fastClear
+          ? 'victory-einstein'
+          : ['victory-shades', 'victory-money', 'victory-nobel'][victoryCycle++ % 3];
+      const vDef = victoryCatalog.find(v => v.kind === chosenKind) ?? victoryCatalog[0];
       startCinematic({
-        kind: 'victory', suspenseDur: 1.6, actionDur: 2.5,
-        title: '¡MISIÓN CUMPLIDA!',
+        ...vDef,
+        title: allDone ? '¡MAESTRO QUÍMICO · NOBEL!' : vDef.title,
         sub: allDone
-          ? `Rango Maestro Químico alcanzado (+${earned} pts).`
-          : `${activeChallenge.title} superado (+${earned} pts).`,
-        sound: 'victory', passed: true,
+          ? `Completaste todos los encargos (+${earned} pts).`
+          : `${activeChallenge.title} superado (+${earned} pts). ${vDef.sub}`,
+        passed: true,
       });
     } else {
       startCinematic({
@@ -743,10 +954,28 @@ export function createLaboratory(onSound = () => {}) {
   }
 
   function trackHand(index, point, gesture) {
-    if (!active || cinematic) return;
     const hand = hands[index];
     const previous = hand.gesturePoint;
     const previousGesture = hand.gesture;
+    if (!point) {
+      hand.gesturePoint = null;
+      hand.gesture = 'neutral';
+      hand.openSince = null;
+      hand.gestureUsed = false;
+      hand.held = hand.wiping = hand.pressed = false;
+      setGestureTarget(hand, null);
+      if (active && !cinematic && hand.grip && previous) {
+        dropItem(hand, previous);
+        hand.reachPoint = null;
+        hand.reaching = 0;
+      } else {
+        hand.grip = false;
+        hand.reachPoint = null;
+        hand.reaching = 0;
+      }
+      return;
+    }
+    if (!active || cinematic) return;
     hand.gesturePoint = point;
     hand.gesture = gesture;
     const modalOpen = details.open || letterModal.open;
@@ -760,10 +989,6 @@ export function createLaboratory(onSound = () => {}) {
 
     if (gesture !== 'open') hand.openSince = null;
     if (gesture !== 'pinch') hand.gestureUsed = false;
-    if (!point) {
-      if (hand.grip) dropItem(hand, previous);
-      return;
-    }
     if (hand.grip && gesture === 'open') {
       const now = performance.now();
       hand.openSince ??= now;
@@ -862,17 +1087,6 @@ export function createLaboratory(onSound = () => {}) {
     toggleBurner(false);
     pointer.visible = false;
     if (value) {
-      for (const hand of hands) {
-        hand.item = null;
-        hand.reaching = 0;
-        hand.gesturePoint = null;
-        hand.gesture = 'neutral';
-        hand.grip = false;
-        hand.gestureUsed = false;
-        hand.openSince = null;
-      }
-      for (const item of items) item.position = null;
-      letterAshTime = 0;
       empty();
       applyChallenge(-1);
       pointAt(targets[0]);
@@ -881,17 +1095,56 @@ export function createLaboratory(onSound = () => {}) {
     } else play.focus();
   }
 
-  play.addEventListener('click', () => setActive(true));
-  get('lab-exit').addEventListener('click', () => setActive(false));
-  get('lab-empty').addEventListener('click', empty);
+  // Populate temporary gallery (victories + deaths) in main menu
+  if (deathsList) {
+    const appendEntries = (entries, passed) => {
+      for (const entry of entries) {
+        const li = document.createElement('li');
+        li.className = passed ? 'death-item is-victory-item' : 'death-item';
+        const info = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = entry.name;
+        const desc = document.createElement('p');
+        desc.textContent = entry.how;
+        info.append(title, desc);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = 'Ver';
+        btn.addEventListener('click', () => previewCinematic(entry, passed));
+        li.append(info, btn);
+        deathsList.append(li);
+      }
+    };
+    appendEntries(victoryCatalog, true);
+    appendEntries(deathCatalog, false);
+  }
+
+  play.addEventListener('click', () => { previewReturnToMenu = false; setActive(true); });
+  get('lab-exit').addEventListener('click', () => { previewReturnToMenu = false; setActive(false); });
+  get('lab-empty').addEventListener('click', () => {
+    empty();
+    if (challenge >= 0) {
+      timeLeft = challengeTimeFor(challenges[challenge]);
+      renderTimer();
+    }
+  });
   openLetterBtn.addEventListener('click', openLetterModal);
   cancelChallenge.addEventListener('click', () => {
-    resetToFreeMode('Volviste a modo libre. El mezclador y la mesa se reiniciaron.');
+    resetToFreeMode('Volviste a modo libre. El laboratorio se reinició.');
   });
 
-  // Letter modal controls
+  for (const btn of letterDiffButtons) {
+    btn.addEventListener('click', () => {
+      difficulty = btn.dataset.difficulty;
+      populateLetterModal();
+      if (challenge >= 0) {
+        timeLeft = challengeTimeFor(challenges[challenge]);
+        renderTimer();
+      }
+    });
+  }
   letterAccept.addEventListener('click', () => {
-    const changing = challenge >= 0 && challenge !== previewIndex;
+    const changing = challenge !== previewIndex;
     applyChallenge(previewIndex);
     if (changing) empty();
     letterModal.close();
@@ -902,17 +1155,15 @@ export function createLaboratory(onSound = () => {}) {
   });
   letterFree.addEventListener('click', () => {
     letterModal.close();
-    resetToFreeMode('Dejaste el reto. El laboratorio se vació y volvió a modo libre.');
+    resetToFreeMode('Dejaste el reto. El laboratorio se reinició en modo libre.');
   });
   letterClose.addEventListener('click', () => letterModal.close());
 
-  // Double-click the physical letter on the table to open it directly
   letterObj.button.addEventListener('dblclick', event => {
     event.stopPropagation();
     openLetterModal();
   });
 
-  // Cinematic result controls
   cinemaContinue.addEventListener('click', () => endCinematic('continue'));
   cinemaRetry.addEventListener('click', () => endCinematic('retry'));
   cinemaCsv.addEventListener('click', downloadCsv);
@@ -1072,17 +1323,34 @@ export function createLaboratory(onSound = () => {}) {
       }
       servePress = Math.max(0, servePress - seconds);
 
-      // Cinematic state machine pauses simulation so final stats/CSV are exact
       if (cinematic) {
         cinematic.elapsed += seconds;
         if (cinematic.phase === 'suspense' && cinematic.elapsed >= cinematic.suspenseDur) {
           cinematic.phase = 'action';
           cinematic.elapsed = 0;
           if (cinematic.sound) onSound(cinematic.sound);
-        } else if (cinematic.phase === 'action' && cinematic.elapsed >= cinematic.actionDur) {
-          cinematic.phase = 'result';
-          cinematic.elapsed = 0;
-          populateCinematicCard();
+        } else if (cinematic.phase === 'action') {
+          if (cinematic.kind === 'timeout-einstein') {
+            if (speechBubble) {
+              const showLine = cinematic.elapsed >= .85 && cinematic.elapsed < 2.85;
+              speechBubble.hidden = !showLine;
+              if (showLine) speechBubble.textContent = '«El tiempo es relativo... ¡pero el tuyo se acabó! E = mc²»';
+            }
+            if (cinematic.elapsed >= 2.75 && !cinematic.firedLaser) {
+              cinematic.firedLaser = true;
+              onSound('laser');
+            }
+          } else if (cinematic.kind === 'victory-einstein' && speechBubble) {
+            const showLine = cinematic.elapsed >= .75 && cinematic.elapsed < 3.4;
+            speechBubble.hidden = !showLine;
+            if (showLine) speechBubble.textContent = '«¡Velocidad relativista! Hasta mi E = mc² se queda corto. ¡Bravo!»';
+          }
+          if (cinematic.elapsed >= cinematic.actionDur) {
+            cinematic.phase = 'result';
+            cinematic.elapsed = 0;
+            if (speechBubble) speechBubble.hidden = true;
+            populateCinematicCard();
+          }
         }
         return;
       }
@@ -1093,6 +1361,19 @@ export function createLaboratory(onSound = () => {}) {
       }
       for (const item of items) {
         if (item.position?.surface === null) item.position.fallTime += seconds;
+      }
+
+      // Challenge countdown timer (pauses while reading modals)
+      if (challenge >= 0 && !letterModal.open && !details.open) {
+        const prevSec = Math.ceil(timeLeft);
+        timeLeft = Math.max(0, timeLeft - seconds);
+        if (Math.ceil(timeLeft) !== prevSec) renderTimer();
+        if (timeLeft <= 0) {
+          const kind = timeoutGag % 2 === 0 ? 'timeout-einstein' : 'timeout-watch';
+          timeoutGag++;
+          triggerDeath(kind);
+          return;
+        }
       }
 
       let wiping = false;
@@ -1118,6 +1399,7 @@ export function createLaboratory(onSound = () => {}) {
           hand.held = Boolean(hand.item && !details.open && !letterModal.open && activeControl && nearMixer(point));
         }
       }
+
       if (peekingLetter && challenge < 0) {
         updateLetterPeek(false);
         if (!letterEyeLatch && !letterModal.open) {
@@ -1152,6 +1434,10 @@ export function createLaboratory(onSound = () => {}) {
       }
       if (burning && model.state.spillDangerous) {
         triggerSpillExplosion();
+        return;
+      }
+      if (model.state.evaporated >= 28) {
+        triggerDeath('smoke');
         return;
       }
       if (revision === model.revision) return;

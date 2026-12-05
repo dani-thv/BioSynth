@@ -6,6 +6,11 @@ const iconPaths = {
   foam: '<circle cx="5.5" cy="10.2" r="2.7" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="10.6" cy="9.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8.2" cy="5.4" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/>',
   dye: '<path d="M8 2.2 3.8 8.4a4.2 4.2 0 1 0 8.4 0L8 2.2Z" fill="currentColor" opacity=".32"/><path d="M8 2.2 3.8 8.4a4.2 4.2 0 1 0 8.4 0L8 2.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
   water: '<path d="M8 2.2 4 8.5a4 4 0 1 0 8 0L8 2.2Z" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+  red: '<path d="M8 2.2 3.8 8.4a4.2 4.2 0 1 0 8.4 0L8 2.2Z" fill="#e85d56" opacity=".55"/><path d="M8 2.2 3.8 8.4a4.2 4.2 0 1 0 8.4 0L8 2.2Z" fill="none" stroke="#e85d56" stroke-width="1.5"/>',
+  blue: '<path d="M8 2.2 3.8 8.4a4.2 4.2 0 1 0 8.4 0L8 2.2Z" fill="#4c8fe6" opacity=".55"/><path d="M8 2.2 3.8 8.4a4.2 4.2 0 1 0 8.4 0L8 2.2Z" fill="none" stroke="#4c8fe6" stroke-width="1.5"/>',
+  yellow: '<path d="M8 2.2 3.8 8.4a4.2 4.2 0 1 0 8.4 0L8 2.2Z" fill="#f2d352" opacity=".55"/><path d="M8 2.2 3.8 8.4a4.2 4.2 0 1 0 8.4 0L8 2.2Z" fill="none" stroke="#f2d352" stroke-width="1.5"/>',
+  evap: '<path d="M5 13c0-2 1.6-2 1.6-4S5 7 5 5M8.5 13c0-2 1.6-2 1.6-4s-1.6-2-1.6-4M12 13c0-2 1.6-2 1.6-4S12 7 12 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+  clock: '<circle cx="8" cy="8.5" r="5.3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 5.5v3.2l2.1 1.4M6 2h4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
   glycerin: '<polygon points="8,2 13,5 13,11 8,14 3,11 3,5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
   reagent: '<path d="M6.2 2.5h3.6M6.8 2.5v3.4L3.5 12a1.4 1.4 0 0 0 1.2 2h6.6a1.4 1.4 0 0 0 1.2-2L9.2 5.9V2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
   flame: '<path d="M8.5 2.2c.2 2.2-2.2 3.2-2.2 5.4a2.7 2.7 0 0 0 5.4 0c0-1.6-1-2.8-1.6-3.4.1 1-.5 1.7-1.1 1.7-.7 0-.9-1.5-.5-3.7Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 13.5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
@@ -37,7 +42,7 @@ const series = [
   { key: 'temperature', label: 'Temperatura', icon: 'temperature', unit: '°C', color: '#ffb969' },
   { key: 'foam', label: 'Espuma', icon: 'foam', unit: 'mL', color: '#c9e89b' },
 ];
-const eventColors = { flow: '#80d8eb', burner: '#ffb969', stir: '#c9e89b', drain: '#6fb5ff', window: '#8be8e5', spill: '#ff6e6e' };
+const eventColors = { flow: '#80d8eb', burner: '#ffb969', stir: '#c9e89b', drain: '#6fb5ff', window: '#8be8e5', evap: '#d5e6e0', spill: '#ff6e6e' };
 const number = new Intl.NumberFormat('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const whole = new Intl.NumberFormat('es', { maximumFractionDigits: 0 });
 const rate = new Intl.NumberFormat('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -45,19 +50,22 @@ const signed = (value, unit) => `${value > 0 ? '+' : ''}${rate.format(value || 0
 const cssColor = value => `#${value.toString(16).padStart(6, '0')}`;
 
 const equations = {
-  total: 'dV<sub>i</sub>/dt = q<sub>i</sub> − x<sub>i</sub>(q<sub>v</sub> + q<sub>d</sub>)<br>dV/dt = Σ q<sub>i</sub> − q<sub>v</sub> − q<sub>d</sub> &nbsp;·&nbsp; dV<sub>d</sub>/dt = q<sub>d</sub>',
-  temperature: 'C(V) = 20 + 4V &nbsp;·&nbsp; T = T<sub>a</sub> + E/C(V)<br>dE/dt = 320u<sub>f</sub> + 80q<sub>r</sub> − (5 + 9u<sub>w</sub>)(T − T<sub>a</sub>) − 4(T − T<sub>a</sub>)(q<sub>v</sub> + q<sub>d</sub>)<br>dT/dt = [dE/dt − 4(T − T<sub>a</sub>)·dV/dt] / C(V)',
+  total: 'dV<sub>i</sub>/dt = q<sub>i</sub> − x<sub>i</sub>(q<sub>v</sub> + q<sub>d</sub>) − δ<sub>i,a</sub>q<sub>e</sub><br>dV/dt = Σ q<sub>i</sub> − q<sub>v</sub> − q<sub>d</sub> − q<sub>e</sub>',
+  temperature: 'C(V) = 20 + 4V &nbsp;·&nbsp; T = T<sub>a</sub> + E/C(V)<br>dE/dt = 320u<sub>f</sub> + 80q<sub>r</sub> − (5 + 9u<sub>w</sub>)(T − T<sub>a</sub>) − 12q<sub>e</sub> − 4(T − T<sub>a</sub>)(q<sub>v</sub> + q<sub>d</sub> + q<sub>e</sub>)<br>dT/dt = [dE/dt − 4(T − T<sub>a</sub>)·dV/dt] / C(V)',
   foam: 'dF/dt = 1,25q<sub>r</sub> − F/(8 + 16x<sub>g</sub>) − u<sub>a</sub>F/4 − u<sub>w</sub>F/12',
 };
 
 const hints = {
-  total: `${iconSvg('inflow')} Frascos suben V · ${iconSvg('drain')} Válvula baja V · ${iconSvg('spill')} &gt;250 mL derrama`,
-  temperature: `${iconSvg('flame')} Mechero y ${iconSvg('reagent')} Reactivo suben T · ${iconSvg('wind')} Ventana y ${iconSvg('cool')} ambiente enfrían`,
+  total: `${iconSvg('inflow')} Frascos suben V · ${iconSvg('drain')} Drenaje y ${iconSvg('evap')} vapor (>38 °C) bajan V`,
+  temperature: `${iconSvg('flame')} Mechero y ${iconSvg('reagent')} Reactivo suben T · ${iconSvg('wind')} Ventana y ${iconSvg('evap')} evaporación enfrían`,
   foam: `${iconSvg('reagent')} Reactivo sube F · ${iconSvg('glycerin')} Glicerina la sostiene · ${iconSvg('stir')} Varilla y ${iconSvg('wind')} ventana la bajan`,
 };
 
-export function liquidColor(dye) {
-  const fraction = Math.min(1, dye / 16);
+export function liquidColor(stateOrDye) {
+  if (stateOrDye && typeof stateOrDye === 'object' && Array.isArray(stateOrDye.colorRgb)) {
+    return stateOrDye.colorRgb;
+  }
+  const fraction = Math.min(1, (Number(stateOrDye) || 0) / 16);
   return [100 + fraction * 64, 195 - fraction * 86, 210 + fraction * 21].map(Math.round);
 }
 
@@ -287,6 +295,8 @@ export function createMixtureView(model, ingredients) {
     return { value, segment };
   });
   const volume = createRow(get('mix-outputs'), 'Volumen total', null, 'total');
+  const colorRow = createRow(get('mix-outputs'), 'Color actual', null, 'dye');
+  const evapRow = createRow(get('mix-outputs'), 'Evaporado', null, 'evap');
   const spilledRow = createRow(get('mix-outputs'), 'Derramado', null, 'spill');
   const temperature = createRow(get('mix-outputs'), 'Temperatura', null, 'temperature');
   const foam = createRow(get('mix-outputs'), 'Espuma', null, 'foam');
@@ -350,6 +360,7 @@ export function createMixtureView(model, ingredients) {
           ...ingredients.map(item => [item.name, item.id]),
           ['Caudal entrada (Σ qᵢ)', 'inflow'],
           ['Válvula drenaje (qᵥ)', 'drain'],
+          ['Evaporación (qₑ)', 'evap'],
           ['Derrame (q_d)', 'spill'],
           ['Derramado en mesa (V_d)', 'spill'],
         ]
@@ -361,6 +372,7 @@ export function createMixtureView(model, ingredients) {
             ['Reactivo', 'reagent'],
             ['Pérdida al ambiente', 'cool'],
             ['Viento ventana (u_w)', 'wind'],
+            ['Calor latente vapor (qₑ)', 'evap'],
             ['Dilución', 'water'],
             ['Cambio de temperatura', 'temperature'],
           ]
@@ -384,21 +396,22 @@ export function createMixtureView(model, ingredients) {
         ...state.flows.map(value => signed(value, 'mL/s')),
         signed(state.totalFlow, 'mL/s'),
         signed(-state.drainFlow, 'mL/s'),
+        signed(-state.evapFlow, 'mL/s'),
         signed(-state.overflowFlow, 'mL/s'),
         `${number.format(state.spilled)} mL`,
       ];
     } else if (selected === 'temperature') {
-      const { heater, reagent, cooling, windCooling, dilution } = state.heatTerms;
+      const { heater, reagent, cooling, windCooling, evapHeat, dilution } = state.heatTerms;
       entries = [
         `${number.format(state.thermalCapacity)} J/K`,
         `${number.format(state.energy)} J`,
-        ...[heater, reagent, cooling, windCooling, dilution].map(value => signed(value / state.thermalCapacity, '°C/s')),
+        ...[heater, reagent, cooling, windCooling, evapHeat, dilution].map(value => signed(value / state.thermalCapacity, '°C/s')),
         signed(state.temperatureRate, '°C/s'),
       ];
     } else {
       const { production, naturalDecay, stirDecay, windFoamDecay } = state.foamTerms;
       entries = [
-        state.total ? `${number.format(state.composition[2] * 100)} %` : '—',
+        state.total ? `${number.format(state.composition[4] * 100)} %` : '—',
         ...[production, naturalDecay, stirDecay, windFoamDecay, state.foamRate].map(value => signed(value, 'mL/s')),
       ];
     }
@@ -425,9 +438,11 @@ export function createMixtureView(model, ingredients) {
             ? `Drenaje ${event.active ? 'abierto' : 'cerrado'}`
             : event.kind === 'window'
               ? `Ventana ${event.active ? 'abierta' : 'cerrada'}`
-              : event.kind === 'spill'
-                ? `Derrame ${event.active ? 'activo' : 'detenido'}`
-                : `Agitación ${event.active ? 'iniciada' : 'detenida'}`;
+              : event.kind === 'evap'
+                ? `Vapor ${event.active ? 'iniciado' : 'detenido'}`
+                : event.kind === 'spill'
+                  ? `Derrame ${event.active ? 'activo' : 'detenido'}`
+                  : `Agitación ${event.active ? 'iniciada' : 'detenida'}`;
       label.textContent = `${number.format(event.time)} s · ${action}`;
       eventLog.append(label);
     }
@@ -441,12 +456,14 @@ export function createMixtureView(model, ingredients) {
       segment.style.flexBasis = `${percentage}%`;
     }
     volume.textContent = `${number.format(state.total)} mL / ${capacity} mL`;
+    colorRow.textContent = `${state.colorLabel} (${number.format(state.dye)} %)`;
+    evapRow.textContent = `${number.format(state.evaporated)} mL`;
     spilledRow.textContent = `${number.format(state.spilled)} mL`;
     temperature.textContent = `${number.format(state.temperature)} °C`;
     foam.textContent = `${number.format(state.foam)} mL`;
     const fill = state.total / capacity * 86;
     flask.style.setProperty('--fill', `${fill}%`);
-    flask.style.setProperty('--liquid', `rgb(${liquidColor(state.dye).join(',')})`);
+    flask.style.setProperty('--liquid', `rgb(${liquidColor(state).join(',')})`);
     flask.style.setProperty('--foam', `${Math.min(100 - fill, state.foam * .55, 18)}%`);
     flask.classList.toggle('is-foamy', state.foam > .25);
     flask.classList.toggle('is-stirring', state.stirring && state.total > 0);
