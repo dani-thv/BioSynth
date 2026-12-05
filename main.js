@@ -772,7 +772,9 @@ class Lab extends Phaser.Scene {
       for (const [index, hand] of laboratory.hands.entries()) {
         const left = index === 0;
         const shoulder = left ? -96 : 17;
-        const reach = hand.gesturePoint ?? ((hand.pressed || hand.reaching > 0) ? hand.reachPoint : null);
+        const rawReach = hand.gesturePoint ?? ((hand.pressed || hand.reaching > 0) ? hand.reachPoint : null);
+        const restingLow = Boolean(hand.gesturePoint && !hand.item && (hand.gesturePoint.y - y) / s > 152);
+        const reach = restingLow ? null : rawReach;
         const scrub = hand.wiping && !reducedMotion ? Math.sin(this.elapsed * 22) * 26 : 0;
         const victoryRaise = (outKind === 'victory' || outShades) && !left;
         const suspenseTaste = cinSuspense && !cinEmptyPeek && !left;

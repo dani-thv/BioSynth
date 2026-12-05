@@ -128,22 +128,20 @@ export function createCameraControls(onHand) {
         const length = distance(joint,middle)+distance(middle,end)+distance(end,tip);
         return distance(joint,tip)/Math.max(1,length);
       });
-      const fistThreshold = hand.gesture === 'fist' ? .79 : .69;
-      const pinch = pinchRatio < (hand.gesture === 'pinch' ? .43 : .30);
-      const indexNearPalm = distance(wrist,finger) < distance(wrist,landmarks[5])*1.18;
-      const fist = extension.filter(length => length < fistThreshold).length >= 3 &&
-        extension[0] < fistThreshold && (!pinch || indexNearPalm);
-      const open = extension.every(length => length > .82);
+      const fistThreshold = hand.gesture === 'fist' ? .82 : .72;
+      const otherExtended = extension.slice(1).filter(length => length > .72).length;
+      const indexNearPalm = distance(wrist,finger) < distance(wrist,landmarks[5])*1.22;
+      const rawPinch = pinchRatio < (hand.gesture === 'pinch' ? .42 : .30);
+      const pinch = rawPinch && otherExtended >= 2 && (hand.gesture !== 'fist' || !indexNearPalm);
+      const fist = !pinch && extension.filter(length => length < fistThreshold).length >= 3 &&
+        (extension[0] < fistThreshold || indexNearPalm);
+      const open = extension.every(length => length > .80);
       hand.gesture = fist ? 'fist' : pinch ? 'pinch' : open ? 'open' : 'neutral';
-      const viewport = (value, length) => Math.min(length-1,Math.max(0,(value-.12)/.76*length));
-      const anchor = fist ? knuckle : finger;
-      let x = viewport(1-anchor.x,window.innerWidth);
-      let y = viewport(anchor.y,window.innerHeight);
-      if (fist) {
-        hand.fistOffset ??= hand.point ? { x: hand.point.x-x, y: hand.point.y-y } : { x: 0, y: 0 };
-        x = Math.min(window.innerWidth-1,Math.max(0,x+hand.fistOffset.x));
-        y = Math.min(window.innerHeight-1,Math.max(0,y+hand.fistOffset.y));
-      } else hand.fistOffset = null;
+      const viewportX = (value, length) => Math.min(length-1,Math.max(0,(value-.12)/.76*length));
+      const viewportY = (value, length) => Math.min(length-1,Math.max(0,(value-.18)/.64*length));
+      const x = viewportX(1-knuckle.x,window.innerWidth);
+      const y = viewportY(knuckle.y,window.innerHeight);
+      hand.fistOffset = null;
       const blend = 1-Math.exp(-(now-hand.lastSeen)/34);
       hand.point = hand.point ? {
         x: hand.point.x+(x-hand.point.x)*blend,

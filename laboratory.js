@@ -926,7 +926,7 @@ export function createLaboratory(onSound = () => {}) {
   function nearbyItem(point) {
     if (!point || details.open || letterModal.open || cinematic) return null;
     let nearest = null;
-    let distance = 12;
+    let distance = 22;
     for (const { button } of items) {
       const bounds = targetBounds.get(button);
       if (button.hidden || !bounds) continue;
@@ -962,6 +962,8 @@ export function createLaboratory(onSound = () => {}) {
       hand.gesture = 'neutral';
       hand.openSince = null;
       hand.gestureUsed = false;
+      hand.recentItem = null;
+      hand.recentItemAt = 0;
       hand.held = hand.wiping = hand.pressed = false;
       setGestureTarget(hand, null);
       if (active && !cinematic && hand.grip && previous) {
@@ -976,6 +978,7 @@ export function createLaboratory(onSound = () => {}) {
       return;
     }
     if (!active || cinematic) return;
+    const now = performance.now();
     hand.gesturePoint = point;
     hand.gesture = gesture;
     const modalOpen = details.open || letterModal.open;
@@ -985,21 +988,25 @@ export function createLaboratory(onSound = () => {}) {
     const atWin = !modalOpen && nearButton(winButton, point);
     const atMixer = nearMixer(point);
     const item = nearbyItem(point);
+    if (item && !hand.item) {
+      hand.recentItem = item;
+      hand.recentItemAt = now;
+    }
     setGestureTarget(hand, item ?? (atServe ? serve : atBurner ? burner : atDrain ? drain : atWin ? winButton : atMixer && !modalOpen ? mixer : null));
 
     if (gesture !== 'open') hand.openSince = null;
     if (gesture !== 'pinch') hand.gestureUsed = false;
     if (hand.grip && gesture === 'open') {
-      const now = performance.now();
       hand.openSince ??= now;
       if (now - hand.openSince >= 120) dropItem(hand, point);
       return;
     }
     if (gesture === 'fist' && previousGesture !== 'fist' && !modalOpen) {
-      pickUp(hand, item);
+      const targetItem = item ?? (now - (hand.recentItemAt ?? 0) <= 260 ? hand.recentItem : null);
+      pickUp(hand, targetItem);
       hand.grip = Boolean(hand.item);
     }
-    if (gesture !== 'pinch' || hand.gestureUsed) return;
+    if (gesture !== 'pinch' || hand.gestureUsed || hand.item) return;
     if (item === letterObj.button) {
       hand.gestureUsed = true;
       openLetterModal();
