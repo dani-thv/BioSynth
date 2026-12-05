@@ -240,7 +240,7 @@ function formatClock(seconds) {
   return `${min}:${String(rem).padStart(2, '0')}`;
 }
 
-export function createLaboratory(onSound = () => {}) {
+export function createLaboratory(onSound = () => {}, achievements = null, codex = null) {
   const get = id => document.getElementById(id);
   const root = get('laboratory');
   const menu = document.querySelector('main');
@@ -290,6 +290,18 @@ export function createLaboratory(onSound = () => {}) {
   const cinemaRetry = get('cinema-retry');
   const cinemaCsv = get('cinema-csv');
   const cinemaToggleFormulas = get('cinema-toggle-formulas');
+
+  const tutPanel = get('lab-tutorial');
+  const tutBadge = get('tut-step-badge');
+  const tutBar = get('tut-bar');
+  const tutTitle = get('tut-title');
+  const tutBody = get('tut-body');
+  const tutControls = get('tut-controls');
+  const tutNext = get('tut-next');
+  const tutSkipStep = get('tut-skip-step');
+  const tutExit = get('tut-exit');
+  let tutorialStep = -1;
+  let tutFlags = { dropped: false, letterChecked: false, stirTime: 0 };
 
   const model = createMixtureModel();
   const view = createMixtureView(model, ingredients);
@@ -391,7 +403,7 @@ export function createLaboratory(onSound = () => {}) {
     burning = value;
     burner.setAttribute('aria-pressed', String(burning));
     burner.firstElementChild.textContent = burning ? 'Mechero encendido' : 'Mechero';
-    if (burning && model.state.spillDangerous && !cinematic) {
+    if (burning && model.state.spillDangerous && !cinematic && tutorialStep < 0) {
       triggerSpillExplosion();
     }
   }
@@ -400,6 +412,10 @@ export function createLaboratory(onSound = () => {}) {
     draining = value && model.state.total > .1;
     drain.setAttribute('aria-pressed', String(draining));
     drain.firstElementChild.textContent = draining ? 'Drenando...' : 'Drenar';
+    if (draining && tutorialStep < 0) {
+      achievements?.unlock('use-drain');
+      codex?.recordDrainUse();
+    }
     onSound('drain');
   }
 
@@ -407,7 +423,13 @@ export function createLaboratory(onSound = () => {}) {
     windowOpen = value;
     winButton.setAttribute('aria-pressed', String(windowOpen));
     winButton.firstElementChild.textContent = windowOpen ? 'Ventana abierta' : 'Ventana';
-    if (windowOpen) onSound('wind');
+    if (windowOpen) {
+      onSound('wind');
+      if (tutorialStep < 0) {
+        achievements?.unlock('open-window');
+        codex?.recordWindowOpen();
+      }
+    }
   }
 
   function renderLetterTargets(container, ch) {
@@ -450,9 +472,18 @@ export function createLaboratory(onSound = () => {}) {
       letterTimeNote.innerHTML = `${iconSvg('clock', 'chip-icon')}<span>Tiempo límite (${difficulties[difficulty].label}): <strong>${formatClock(secs)}</strong></span>`;
     }
     syncDifficultyButtons();
-    letterAccept.hidden = isActiveThis;
-    letterAccept.textContent = challenge < 0 ? 'Aceptar este reto' : 'Cambiar a este reto';
-    letterFree.hidden = challenge < 0;
+    if (tutorialStep >= 0) {
+      letterAccept.hidden = true;
+      letterFree.hidden = true;
+      letterClose.textContent = 'Entendido, cerrar';
+      letterClose.classList.add('primary');
+    } else {
+      letterAccept.hidden = isActiveThis;
+      letterAccept.textContent = challenge < 0 ? 'Aceptar este reto' : 'Cambiar a este reto';
+      letterFree.hidden = challenge < 0;
+      letterClose.textContent = 'Cerrar';
+      letterClose.classList.remove('primary');
+    }
   }
 
   function openLetterModal() {
@@ -510,6 +541,10 @@ export function createLaboratory(onSound = () => {}) {
     letterAshTime = 2.6;
     updateLetterPeek(false);
     onSound('burn');
+    if (tutorialStep < 0) {
+      achievements?.unlock('burn-letter');
+      codex?.recordBurnLetter();
+    }
     if (challenge >= 0) {
       resetToFreeMode('¡Quemaste la carta del reto! El laboratorio se vació y volvió a modo libre.');
     } else {
@@ -539,6 +574,18 @@ export function createLaboratory(onSound = () => {}) {
     cinemaFormulas.hidden = true;
     if (speechBubble) speechBubble.hidden = true;
     onSound('suspense');
+    if (!previewReturnToMenu && !config.isTutorialVictory) {
+      if (config.passed) {
+        achievements?.recordVictory(config.kind);
+        codex?.recordVictory(config.kind);
+      } else {
+        if (config.kind !== 'fail') {
+          achievements?.recordDeath(config.kind);
+          codex?.recordDeath(config.kind);
+        }
+        if (challenge >= 0) achievements?.unlock('fail-challenge');
+      }
+    }
   }
 
   function populateCinematicCard() {
@@ -564,23 +611,277 @@ export function createLaboratory(onSound = () => {}) {
       dd.textContent = v;
       cinemaStats.append(dt, dd);
     }
-    cinemaContinue.textContent = previewReturnToMenu
-      ? 'Volver a galería'
-      : cinematic.passed && challenge >= 0 ? 'Siguiente reto' : 'Continuar';
-    cinemaRetry.hidden = previewReturnToMenu;
+    if (cinematic.isTutorialVictory) {
+      cinemaContinue.textContent = 'Jugar';
+      cinemaRetry.hidden = false;
+      cinemaRetry.textContent = 'Ir al menú';
+      cinemaCsv.hidden = true;
+      cinemaToggleFormulas.hidden = true;
+    } else {
+      cinemaContinue.textContent = previewReturnToMenu
+        ? (previewReturnDialog?.id === 'codex' ? 'Volver a bitácora' : 'Volver a galería')
+        : cinematic.passed && challenge >= 0 ? 'Siguiente reto' : 'Continuar';
+      cinemaRetry.hidden = previewReturnToMenu;
+      cinemaRetry.textContent = 'Reintentar';
+      cinemaCsv.hidden = false;
+      cinemaToggleFormulas.hidden = false;
+    }
     cinemaCard.hidden = false;
+  }
+
+  function clearTutorialHighlight() {
+    for (const el of document.querySelectorAll('.is-tutorial-target')) {
+      el.classList.remove('is-tutorial-target');
+    }
+  }
+
+  function tutKey(action) {
+    const k = keybinds[action] ?? '';
+    return k === ' ' ? 'ESPACIO' : k.toUpperCase();
+  }
+
+  function tutIcon(name) {
+    const paths = {
+      'mouse-left': '<rect x="3.5" y="1.8" width="9" height="12.4" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.8v5M3.5 6.8h9" stroke="currentColor" stroke-width="1.3"/><path d="M4.2 6.2A3.8 3.8 0 0 1 7.4 2.5v3.7H4.2Z" fill="#ffd452"/>',
+      'mouse-both': '<rect x="3.5" y="1.8" width="9" height="12.4" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.8v5M3.5 6.8h9" stroke="currentColor" stroke-width="1.3"/><path d="M4.2 6.2A3.8 3.8 0 0 1 7.4 2.5v3.7H4.2ZM11.8 6.2A3.8 3.8 0 0 0 8.6 2.5v3.7h3.2Z" fill="#ffd452"/>',
+      'mouse-hold': '<rect x="3.5" y="1.8" width="9" height="12.4" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.8v5M3.5 6.8h9" stroke="currentColor" stroke-width="1.3"/><path d="M4.2 6.2A3.8 3.8 0 0 1 7.4 2.5v3.7H4.2Z" fill="#ffd452"/><circle cx="13.5" cy="3.2" r="1.5" fill="#9ef5bc"/>',
+      fist: '<path d="M4.2 7.4V5.6a1.1 1.1 0 0 1 2.2 0v1.4M6.4 7V5a1.1 1.1 0 0 1 2.2 0v2M8.6 7V5.2a1.1 1.1 0 0 1 2.2 0V7M10.8 7.4V6a1.1 1.1 0 0 1 2.1 0v3.8a4.2 4.2 0 0 1-4.2 4.2H7.2a3.6 3.6 0 0 1-3.6-3.6V8.6a1.3 1.3 0 0 1 2.4-.7" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>',
+      'open-hand': '<path d="M4.5 9V4.5a.9.9 0 1 1 1.8 0V8M6.3 7.8V3a.9.9 0 1 1 1.8 0v4.8M8.1 7.8V3.2a.9.9 0 1 1 1.8 0v4.8M9.9 8.2V4.5a.9.9 0 1 1 1.8 0v5.3a4 4 0 0 1-4 4H7a3.5 3.5 0 0 1-3.5-3.5V8.6a1 1 0 0 1 1.8-.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',
+      pinch: '<path d="M4.2 9.2c1.4-2.4 3.4-3.6 5.2-3.2M5.5 11.4c1.8-.3 3.2-1.2 4-2.6M9.8 5.2V2.6M11.8 6.4l1.2-2.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="9.6" cy="7.4" r="1.5" fill="#ffd452"/>',
+    };
+    return `<svg class="tut-ico" viewBox="0 0 16 16" aria-hidden="true">${paths[name] ?? paths['mouse-left']}</svg>`;
+  }
+
+  const tutKbd = text => `<kbd class="tut-kbd">${text}</kbd>`;
+  const tutChip = (visual, label) => `<span class="tut-chip">${visual}<span>${label}</span></span>`;
+
+  function tutorialSteps() {
+    const byId = id => items.find(i => i.id === id)?.button;
+    const pcRow = chips => `<div class="tut-mode-row"><span class="tut-mode-tag">PC</span>${chips.join('')}</div>`;
+    const camRow = chips => `<div class="tut-mode-row"><span class="tut-mode-tag is-cam">Cámara</span>${chips.join('')}</div>`;
+    return [
+      {
+        title: 'Bienvenido al Laboratorio',
+        body: 'Te guiaremos paso a paso para probar cada herramienta. Aquí no puedes perder: tómate tu tiempo.',
+        controls: pcRow([
+          tutChip(tutIcon('mouse-both'), 'Clic izq./der. agarra y vierte'),
+          tutChip(`${tutKbd(tutKey('dropLeft'))} ${tutKbd(tutKey('dropRight'))}`, 'Soltar manos'),
+        ]) + camRow([
+          tutChip(tutIcon('fist'), 'Puño agarra'),
+          tutChip(tutIcon('open-hand'), 'Abrir suelta'),
+          tutChip(tutIcon('pinch'), 'Pinza activa botones'),
+        ]),
+        manual: true,
+        nextLabel: 'Empezar tutorial',
+        targets: [],
+      },
+      {
+        title: 'Vierte Agua en el matraz',
+        body: 'Agarra la botella de Agua arriba a la izquierda y mantenla sobre el Mezclador hasta pasar de 45 mL.',
+        controls: pcRow([
+          tutChip(tutIcon('mouse-left'), 'Clic en Agua'),
+          tutChip(tutIcon('mouse-hold'), 'Mantén clic sobre Mezclador'),
+        ]) + camRow([
+          tutChip(tutIcon('fist'), 'Puño en Agua y acerca al Mezclador'),
+        ]),
+        targets: [byId('water'), mixer],
+        done: () => model.state.total >= 45,
+      },
+      {
+        title: 'Suelta la botella',
+        body: 'Para cambiar de sustancia o dejar una mano libre, suelta el objeto que sostienes.',
+        controls: pcRow([
+          tutChip(tutKbd(tutKey('dropLeft')), 'Soltar mano izq.'),
+          tutChip(tutKbd(tutKey('dropRight')), 'Soltar mano der.'),
+        ]) + camRow([
+          tutChip(tutIcon('open-hand'), 'Abre la mano un instante'),
+        ]),
+        targets: [],
+        done: () => tutFlags.dropped || (!hands[0].item && !hands[1].item),
+      },
+      {
+        title: 'Mezcla colores primarios',
+        body: 'Combina dos colorantes (ej. Rojo + Azul = Violeta, o Azul + Amarillo = Verde) dentro del matraz.',
+        controls: pcRow([
+          tutChip(tutIcon('mouse-both'), 'Toma Rojo y Azul (o Amarillo)'),
+          tutChip(tutIcon('mouse-hold'), 'Mantén sobre Mezclador'),
+          tutChip(`${tutKbd(tutKey('dropLeft'))}/${tutKbd(tutKey('dropRight'))}`, 'Soltar'),
+        ]) + camRow([
+          tutChip(tutIcon('fist'), 'Puño en cada frasco y vierte'),
+          tutChip(tutIcon('open-hand'), 'Abre para soltar'),
+        ]),
+        targets: [byId('red'), byId('blue')],
+        done: () => ['violeta', 'naranja', 'verde'].includes(model.state.colorKey),
+      },
+      {
+        title: 'Limpia el derrame con el Trapo',
+        body: 'Simulamos un charco en la mesa. Agarra el Trapo y frótalo sobre el derrame hasta dejar la barra limpia.',
+        controls: pcRow([
+          tutChip(tutIcon('mouse-left'), 'Clic en Trapo'),
+          tutChip(tutIcon('mouse-hold'), 'Mantén clic sobre el charco'),
+        ]) + camRow([
+          tutChip(tutIcon('fist'), 'Puño en Trapo y muévelo sobre el charco'),
+        ]),
+        targets: [byId('cloth')],
+        onEnter: () => model.addDemoSpill(38),
+        done: () => model.state.spilled <= .5,
+      },
+      {
+        title: 'Baja la espuma con la Varilla',
+        body: 'Agregamos espuma de prueba. Agarra la Varilla blanca de la mesa y agítala dentro del Mezclador.',
+        controls: pcRow([
+          tutChip(tutIcon('mouse-left'), 'Clic en Varilla'),
+          tutChip(tutIcon('mouse-hold'), 'Mantén clic en Mezclador'),
+        ]) + camRow([
+          tutChip(tutIcon('fist'), 'Puño en Varilla y acércala al Mezclador'),
+        ]),
+        targets: [byId('stirrer'), mixer],
+        onEnter: () => model.addDemoFoam(28),
+        done: () => tutFlags.stirTime >= .45,
+      },
+      {
+        title: 'Enciende el Mechero',
+        body: 'El mechero calienta la mezcla (+320 J/s). Enciéndelo y mira subir la gráfica de temperatura.',
+        controls: pcRow([
+          tutChip(tutIcon('mouse-left'), 'Clic en Mechero'),
+          tutChip(tutKbd(tutKey('burner')), 'Atajo rápido'),
+        ]) + camRow([
+          tutChip(tutIcon('pinch'), 'Pinza sobre Mechero (mano vacía)'),
+        ]),
+        targets: [burner],
+        done: () => burning,
+      },
+      {
+        title: 'Enfría con la Ventana',
+        body: 'La ventana deja entrar brisa fresca para bajar la temperatura y dispersar espuma más rápido.',
+        controls: pcRow([
+          tutChip(tutIcon('mouse-left'), 'Clic en Ventana'),
+          tutChip(tutKbd(tutKey('window')), 'Atajo rápido'),
+        ]) + camRow([
+          tutChip(tutIcon('pinch'), 'Pinza sobre Ventana'),
+        ]),
+        targets: [winButton],
+        done: () => windowOpen,
+      },
+      {
+        title: 'Ajusta el volumen con Drenar',
+        body: 'La válvula lateral vacía mezcla sin alterar las proporciones si necesitas bajar el volumen.',
+        controls: pcRow([
+          tutChip(tutIcon('mouse-left'), 'Clic en Drenar'),
+          tutChip(tutKbd(tutKey('drain')), 'Atajo rápido'),
+        ]) + camRow([
+          tutChip(tutIcon('pinch'), 'Pinza sobre Drenar'),
+        ]),
+        targets: [drain],
+        done: () => draining,
+      },
+      {
+        title: 'Conoce la Carta de retos',
+        body: 'La carta en la mesa trae encargos con tiempo límite. También puedes quemarla en el mechero para cancelar.',
+        controls: pcRow([
+          tutChip(tutIcon('mouse-left'), 'Doble clic o acércala a los ojos'),
+          tutChip(tutKbd(tutKey('inspect')), 'Leer carta'),
+        ]) + camRow([
+          tutChip(tutIcon('fist'), 'Llévala a los ojos'),
+          tutChip(tutIcon('pinch'), 'Pinza en la carta'),
+        ]),
+        targets: [letterObj.button],
+        manual: true,
+        nextLabel: 'Continuar',
+        done: () => tutFlags.letterChecked,
+      },
+      {
+        title: '¡Evalúa tu primera mezcla!',
+        body: 'Cuando termines una fórmula, pulsa el botón rojo «Listo» para que el químico la pruebe.',
+        controls: pcRow([
+          tutChip(tutIcon('mouse-left'), 'Clic en el botón rojo Listo'),
+        ]) + camRow([
+          tutChip(tutIcon('pinch'), 'Pinza sobre Listo (mano vacía)'),
+        ]),
+        targets: [serve],
+        done: () => false,
+      },
+    ];
+  }
+
+  function renderTutorialStep() {
+    clearTutorialHighlight();
+    if (tutorialStep < 0 || !tutPanel) {
+      root.classList.remove('is-tutorial');
+      if (tutPanel) tutPanel.hidden = true;
+      return;
+    }
+    const steps = tutorialSteps();
+    const step = steps[tutorialStep];
+    if (!step) {
+      stopTutorial();
+      return;
+    }
+    root.classList.add('is-tutorial');
+    tutPanel.hidden = false;
+    tutBadge.textContent = `Paso ${tutorialStep + 1} / ${steps.length}`;
+    tutBar.style.width = `${Math.round(((tutorialStep + 1) / steps.length) * 100)}%`;
+    tutTitle.textContent = step.title;
+    tutBody.textContent = step.body;
+    tutControls.innerHTML = step.controls;
+    tutNext.hidden = !step.manual;
+    if (step.manual) tutNext.textContent = step.nextLabel ?? 'Siguiente';
+    tutSkipStep.hidden = Boolean(step.manual) || tutorialStep === steps.length - 1;
+    for (const el of step.targets) el?.classList.add('is-tutorial-target');
+  }
+
+  function advanceTutorial() {
+    const steps = tutorialSteps();
+    if (tutorialStep < 0) return;
+    if (tutorialStep + 1 < steps.length) {
+      tutorialStep++;
+      tutFlags = { dropped: false, letterChecked: false, stirTime: 0 };
+      const nextStep = tutorialSteps()[tutorialStep];
+      nextStep?.onEnter?.();
+      onSound('drain');
+      renderTutorialStep();
+      view.render(true);
+    }
+  }
+
+  function stopTutorial() {
+    tutorialStep = -1;
+    clearTutorialHighlight();
+    root.classList.remove('is-tutorial');
+    if (tutPanel) tutPanel.hidden = true;
+  }
+
+  function startTutorial() {
+    previewReturnToMenu = false;
+    setActive(true);
+    tutorialStep = 0;
+    tutFlags = { dropped: false, letterChecked: false, stirTime: 0 };
+    renderTutorialStep();
   }
 
   function endCinematic(mode) {
     const wasPassed = cinematic?.passed;
+    const wasTutorial = Boolean(cinematic?.isTutorialVictory);
     cinematic = null;
     root.classList.remove('is-cinematic');
     cinemaCard.hidden = true;
     if (speechBubble) speechBubble.hidden = true;
+    if (wasTutorial) {
+      stopTutorial();
+      if (mode === 'retry') {
+        setActive(false);
+      } else {
+        empty();
+        applyChallenge(-1);
+      }
+      return;
+    }
     if (previewReturnToMenu) {
+      const targetDialog = previewReturnDialog ?? deathsDialog;
       previewReturnToMenu = false;
+      previewReturnDialog = null;
       setActive(false);
-      deathsDialog?.showModal();
+      targetDialog?.showModal();
       return;
     }
     if (mode === 'retry') {
@@ -614,6 +915,7 @@ export function createLaboratory(onSound = () => {}) {
   function triggerSpillExplosion() {
     model.clearSpill();
     scorch = 1;
+    achievements?.unlock('secret-ignited-spill');
     startCinematic({
       kind: 'explode',
       suspenseDur: .28,
@@ -631,16 +933,28 @@ export function createLaboratory(onSound = () => {}) {
     startCinematic({ ...def, passed: false });
   }
 
-  function previewCinematic(def, passed = false) {
+  let previewReturnDialog = null;
+
+  function previewCinematic(def, passed = false, returnDialog = deathsDialog) {
     if (!def) return;
-    if (deathsDialog?.open) deathsDialog.close();
+    if (returnDialog?.open) returnDialog.close();
     previewReturnToMenu = true;
+    previewReturnDialog = returnDialog;
     setActive(true);
     startCinematic({ ...def, passed });
   }
 
+  function replayCinematic(kind, dialogId = 'codex') {
+    const vDef = victoryCatalog.find(v => v.kind === kind);
+    const dDef = deathCatalog.find(d => d.kind === kind);
+    const def = vDef ?? dDef;
+    if (!def) return;
+    previewCinematic(def, Boolean(vDef), document.getElementById(dialogId));
+  }
+
   function dropItem(hand, point) {
     if (!hand?.item || !point) return;
+    if (tutorialStep >= 0) tutFlags.dropped = true;
     const { item } = hand;
     item.position = { x: point.x / window.innerWidth, y: point.y / window.innerHeight, fallTime: 0, surface: null };
     rack.append(item.button);
@@ -804,6 +1118,20 @@ export function createLaboratory(onSound = () => {}) {
     if (cinematic) return;
     servePress = .28;
     onSound('button');
+    if (tutorialStep >= 0) {
+      clearTutorialHighlight();
+      if (tutPanel) tutPanel.hidden = true;
+      const vDef = victoryCatalog[0];
+      startCinematic({
+        ...vDef,
+        title: '¡TUTORIAL TERMINADO!',
+        sub: 'Ya dominas las sustancias, el trapo, la varilla y todos los controles. ¿Quieres jugar ahora o volver al menú?',
+        passed: true,
+        isTutorialVictory: true,
+      });
+      return;
+    }
+    codex?.recordEvaluation();
     const mix = model.state;
 
     if (mix.total < 1) {
@@ -862,9 +1190,11 @@ export function createLaboratory(onSound = () => {}) {
     if (issues.length === 0) {
       const firstClear = !completed.has(activeChallenge.id);
       completed.add(activeChallenge.id);
+      achievements?.recordChallengeWin(activeChallenge.id, difficulty);
       const diffBonus = difficulty === 'hard' ? 50 : difficulty === 'medium' ? 20 : 0;
       const earned = (firstClear ? 150 : 50) + diffBonus;
       score += earned;
+      codex?.recordChallengeWin(score);
       renderProgress();
       goalTitle.textContent = `${activeChallenge.title} · Completado`;
       const allDone = completed.size === challenges.length;
@@ -1086,6 +1416,7 @@ export function createLaboratory(onSound = () => {}) {
     menu.hidden = value;
     document.body.classList.toggle('laboratory-open', value);
     root.classList.remove('is-cinematic');
+    stopTutorial();
     cinematic = null;
     cinemaCard.hidden = true;
     updateLetterPeek(false);
@@ -1127,6 +1458,12 @@ export function createLaboratory(onSound = () => {}) {
   }
 
   play.addEventListener('click', () => { previewReturnToMenu = false; setActive(true); });
+  tutNext?.addEventListener('click', advanceTutorial);
+  tutSkipStep?.addEventListener('click', advanceTutorial);
+  tutExit?.addEventListener('click', () => {
+    stopTutorial();
+    setActive(false);
+  });
   get('lab-exit').addEventListener('click', () => { previewReturnToMenu = false; setActive(false); });
   get('lab-empty').addEventListener('click', () => {
     empty();
@@ -1151,6 +1488,10 @@ export function createLaboratory(onSound = () => {}) {
     });
   }
   letterAccept.addEventListener('click', () => {
+    if (tutorialStep >= 0) {
+      letterModal.close();
+      return;
+    }
     const changing = challenge !== previewIndex;
     applyChallenge(previewIndex);
     if (changing) empty();
@@ -1162,9 +1503,12 @@ export function createLaboratory(onSound = () => {}) {
   });
   letterFree.addEventListener('click', () => {
     letterModal.close();
-    resetToFreeMode('Dejaste el reto. El laboratorio se reinició en modo libre.');
+    if (tutorialStep < 0) resetToFreeMode('Dejaste el reto. El laboratorio se reinició en modo libre.');
   });
   letterClose.addEventListener('click', () => letterModal.close());
+  letterModal.addEventListener('close', () => {
+    if (tutorialStep >= 0) tutFlags.letterChecked = true;
+  });
 
   letterObj.button.addEventListener('dblclick', event => {
     event.stopPropagation();
@@ -1226,12 +1570,49 @@ export function createLaboratory(onSound = () => {}) {
     releaseHands();
     skipTick = true;
   });
+  let keybinds = {
+    dropLeft: 'z',
+    dropRight: 'x',
+    useLeft: 'q',
+    useRight: 'e',
+    inspect: 'i',
+    burner: 'f',
+    drain: 'd',
+    window: 'v',
+    reset: 'r',
+  };
   document.addEventListener('keydown', event => {
-    if (!active || details.open || letterModal.open || cinematic || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!active || details.open || letterModal.open || cinematic || document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey) return;
     const key = event.key.toLowerCase();
-    if (key === 'z' || key === 'x') {
+    if (key === keybinds.dropLeft || key === keybinds.dropRight) {
       event.preventDefault();
-      if (!event.repeat) dropItem(hands[key === 'z' ? 0 : 1], aimPoint());
+      if (!event.repeat) dropItem(hands[key === keybinds.dropLeft ? 0 : 1], aimPoint());
+      return;
+    }
+    if (key === keybinds.burner) {
+      event.preventDefault();
+      if (!event.repeat) toggleBurner();
+      return;
+    }
+    if (key === keybinds.drain) {
+      event.preventDefault();
+      if (!event.repeat) toggleDrain();
+      return;
+    }
+    if (key === keybinds.window) {
+      event.preventDefault();
+      if (!event.repeat) toggleWindow();
+      return;
+    }
+    if (key === keybinds.reset) {
+      event.preventDefault();
+      if (!event.repeat) {
+        empty();
+        if (challenge >= 0) {
+          timeLeft = challengeTimeFor(challenges[challenge]);
+          renderTimer();
+        }
+      }
       return;
     }
     const direction = { arrowleft: -1, arrowup: -1, arrowright: 1, arrowdown: 1 }[key];
@@ -1244,19 +1625,19 @@ export function createLaboratory(onSound = () => {}) {
       const next = available[(current + direction + available.length) % available.length];
       pointAt(next);
       next.focus({ preventScroll: true });
-    } else if (key === 'q' || key === 'e' || key === 'i') {
+    } else if (key === keybinds.useLeft || key === keybinds.useRight || key === keybinds.inspect) {
       event.preventDefault();
       if (event.repeat) return;
-      if (key === 'i') {
+      if (key === keybinds.inspect) {
         if (aim === letterObj.button) openLetterModal();
         else inspect();
-      } else useHand(key === 'q' ? 0 : 1, true);
+      } else useHand(key === keybinds.useLeft ? 0 : 1, true);
     }
   });
   document.addEventListener('keyup', event => {
     const key = event.key.toLowerCase();
-    if (key === 'q') releaseHand({ button: 0 });
-    if (key === 'e') releaseHand({ button: 2 });
+    if (key === keybinds.useLeft) releaseHand({ button: 0 });
+    if (key === keybinds.useRight) releaseHand({ button: 2 });
   });
 
   function positionTarget(button, x, y, width, height) {
@@ -1295,6 +1676,12 @@ export function createLaboratory(onSound = () => {}) {
       assisted = Boolean(value);
       applyChallenge(challenge);
     },
+    setKeybinds(binds) {
+      if (binds && typeof binds === 'object') keybinds = { ...keybinds, ...binds };
+      if (tutorialStep >= 0) renderTutorialStep();
+    },
+    startTutorial,
+    replayCinematic,
     aimPoint,
     trackHand,
     placeBottle(bottle, x, y, width, height) {
@@ -1407,6 +1794,10 @@ export function createLaboratory(onSound = () => {}) {
         }
       }
 
+      if (peekingLetter) {
+        if (tutorialStep < 0) achievements?.unlock('peek-letter');
+        else tutFlags.letterChecked = true;
+      }
       if (peekingLetter && challenge < 0) {
         updateLetterPeek(false);
         if (!letterEyeLatch && !letterModal.open) {
@@ -1433,19 +1824,50 @@ export function createLaboratory(onSound = () => {}) {
         else if (hand.item.ingredientIndex >= 0) flows[hand.item.ingredientIndex] += hand.item.flow;
       }
       const revision = model.revision;
-      model.advance(seconds, { flows, burner: burning, stirring, draining, wiping, windowOpen });
+      const prevSpilled = model.state.spilled;
+      const prevEvap = model.state.evaporated;
+      if (tutorialStep !== 0) {
+        model.advance(seconds, { flows, burner: burning, stirring, draining, wiping, windowOpen });
+      }
+      if (tutorialStep >= 0) {
+        model.clampSafeLimits({ maxVolume: 210, maxTemp: 37, maxFoam: 36 });
+        if (stirring) tutFlags.stirTime += seconds;
+      }
+      if (tutorialStep < 0) {
+        codex?.addPlayTime(seconds);
+        const pouredStep = flows.reduce((sum, f) => sum + f, 0) * seconds;
+        const evapStep = Math.max(0, model.state.evaporated - prevEvap);
+        const spillStep = Math.max(0, model.state.spilled - prevSpilled);
+        if (pouredStep > 0 || evapStep > 0 || spillStep > 0 || model.state.total > 0) {
+          codex?.addFlowSample(pouredStep, evapStep, spillStep, model.state.temperature, model.state.foam);
+        }
+        if (model.state.spilled > .5) achievements?.unlock('first-spill');
+        if (wiping && prevSpilled > .05 && model.state.spilled <= .05) {
+          achievements?.unlock('clean-spill');
+          codex?.recordSpillClean();
+        }
+        if (model.state.evaporating) achievements?.unlock('evaporate');
+        if (model.state.colorKey === 'naranja' || model.state.colorKey === 'verde' || model.state.colorKey === 'violeta') {
+          achievements?.unlock('mix-secondary');
+        }
+      }
       if (draining && model.state.total <= .05) {
         draining = false;
         drain.setAttribute('aria-pressed', 'false');
         drain.firstElementChild.textContent = 'Drenar';
       }
-      if (burning && model.state.spillDangerous) {
-        triggerSpillExplosion();
-        return;
-      }
-      if (model.state.evaporated >= 28) {
-        triggerDeath('smoke');
-        return;
+      if (tutorialStep >= 0) {
+        const currentStep = tutorialSteps()[tutorialStep];
+        if (currentStep?.done?.()) advanceTutorial();
+      } else {
+        if (burning && model.state.spillDangerous) {
+          triggerSpillExplosion();
+          return;
+        }
+        if (model.state.evaporated >= 28) {
+          triggerDeath('smoke');
+          return;
+        }
       }
       if (revision === model.revision) return;
       volumeLabel.textContent = ml(model.state.total);

@@ -223,6 +223,40 @@ export function createMixtureModel() {
       snapshot = read(snapshot.flows, snapshot.burner, snapshot.stirring, snapshot.draining, false, snapshot.windowOpen);
       revision++;
     },
+    addDemoSpill(amount = 38) {
+      spilled = Math.max(spilled, amount);
+      spilledReagent = 0;
+      snapshot = read(snapshot.flows, snapshot.burner, snapshot.stirring, snapshot.draining, false, snapshot.windowOpen);
+      revision++;
+    },
+    addDemoFoam(amount = 28) {
+      foam = Math.max(foam, amount);
+      snapshot = read(snapshot.flows, snapshot.burner, snapshot.stirring, snapshot.draining, false, snapshot.windowOpen);
+      revision++;
+    },
+    clampSafeLimits({ maxVolume = 210, maxTemp = 37, maxFoam = 36 } = {}) {
+      let changed = false;
+      const tot = totalOf(volumes);
+      if (tot > maxVolume) {
+        const scale = maxVolume / tot;
+        for (let i = 0; i < volumes.length; i++) volumes[i] *= scale;
+        changed = true;
+      }
+      const cap = vesselCapacity + liquidCapacity * totalOf(volumes);
+      const maxEnergy = Math.max(0, (maxTemp - ambientTemperature) * cap);
+      if (energy > maxEnergy) {
+        energy = maxEnergy;
+        changed = true;
+      }
+      if (foam > maxFoam) {
+        foam = maxFoam;
+        changed = true;
+      }
+      if (changed) {
+        snapshot = read(snapshot.flows, snapshot.burner, snapshot.stirring, snapshot.draining, snapshot.wiping, snapshot.windowOpen);
+        revision++;
+      }
+    },
     advance(seconds, { flows, burner, stirring, draining = false, wiping = false, windowOpen = false }) {
       remainder += seconds;
       const count = Math.floor((remainder + 1e-9) / stepSeconds);

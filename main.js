@@ -1,18 +1,50 @@
 import Phaser from 'phaser';
 import './style.css';
 import { createLaboratory } from './laboratory.js';
+import { createAchievements } from './achievements.js';
+import { createCodex } from './codex.js';
 import { createCameraControls } from './camera.js';
 import { capacity } from './mixture-model.js';
 import { liquidColor } from './mixture-view.js';
 
-const laboratory = createLaboratory(playSound);
+const achievements = createAchievements(playSound);
+const codex = createCodex(kind => laboratory.replayCinematic(kind, 'codex'));
+const laboratory = createLaboratory(playSound, achievements, codex);
 createCameraControls((index, point, gesture) => laboratory.trackHand(index, point, gesture));
 const shelves = { left: -415, width: 780, tops: [-174, -62] };
 const counterTop = 141;
 
-const defaults = { master: 75, music: 45, effects: 55, muted: false, assisted: false };
-const settings = { ...defaults };
-try { Object.assign(settings, JSON.parse(localStorage.getItem('chemical-settings'))); } catch {}
+const defaultKeybinds = {
+  dropLeft: 'z',
+  dropRight: 'x',
+  useLeft: 'q',
+  useRight: 'e',
+  inspect: 'i',
+  burner: 'f',
+  drain: 'd',
+  window: 'v',
+  reset: 'r',
+};
+const keybindMeta = [
+  ['dropLeft', 'Soltar mano izquierda'],
+  ['dropRight', 'Soltar mano derecha'],
+  ['useLeft', 'Usar mano izquierda'],
+  ['useRight', 'Usar mano derecha'],
+  ['inspect', 'Inspeccionar / leer carta'],
+  ['burner', 'Encender / apagar mechero'],
+  ['drain', 'Abrir / cerrar drenaje'],
+  ['window', 'Abrir / cerrar ventana'],
+  ['reset', 'Reiniciar laboratorio'],
+];
+const defaults = { master: 75, music: 45, effects: 55, muted: false, assisted: false, reducedMotion: false };
+const settings = { ...defaults, keybinds: { ...defaultKeybinds } };
+try {
+  const saved = JSON.parse(localStorage.getItem('chemical-settings'));
+  if (saved && typeof saved === 'object') {
+    Object.assign(settings, saved);
+    settings.keybinds = { ...defaultKeybinds, ...(saved.keybinds && typeof saved.keybinds === 'object' ? saved.keybinds : {}) };
+  }
+} catch {}
 
 let audio, output, music, effects, beat = 0;
 function playSound(kind) {
@@ -58,6 +90,11 @@ function playSound(kind) {
     [659, 784, 1046].forEach((f, i) => note(effects, f, now + .22 + i * .08, .22, .13, 'triangle'));
   } else if (kind === 'nobel') {
     [392, 523, 659, 784, 659, 1046].forEach((f, i) => note(effects, f, now + i * .11, .28, .16, 'triangle'));
+  } else if (kind === 'achievement') {
+    // Classic Steam-like "tu-ruu!" ascending chime
+    note(effects, 587.3, now, .16, .16, 'triangle');
+    note(effects, 880, now + .11, .38, .18, 'triangle');
+    note(effects, 1174.6, now + .11, .42, .09, 'sine');
   }
 }
 function updateAudio() {
@@ -109,34 +146,147 @@ document.addEventListener('click', event => {
   if (event.target.closest('button') && audio) note(effects, 440, audio.currentTime, .11, .09);
 });
 for (const button of document.querySelectorAll('[data-open]')) {
-  button.addEventListener('click', () => document.getElementById(button.dataset.open).showModal());
+  button.addEventListener('click', () => {
+    if (button.dataset.open === 'achievements') achievements.render();
+    else if (button.dataset.open === 'stats') codex.renderStats();
+    else if (button.dataset.open === 'codex') codex.renderCodex();
+    document.getElementById(button.dataset.open).showModal();
+  });
 }
+function saveSettings() {
+  try { localStorage.setItem('chemical-settings', JSON.stringify(settings)); } catch {}
+}
+
+function formatKeyLabel(key) {
+  if (!key) return '—';
+  if (key === ' ') return 'ESPACIO';
+  if (key === 'enter') return 'ENTER';
+  if (key === 'tab') return 'TAB';
+  if (key === 'backspace') return 'BORRAR';
+  return key.length === 1 ? key.toUpperCase() : key.toUpperCase();
+}
+
+const settingSyncers = [];
 for (const [key, fallback] of Object.entries(defaults)) {
   const input = document.getElementById(key);
+  if (!input) continue;
   const readout = document.getElementById(`${key}-value`);
-  const syncVolume = () => {
-    if (!readout) return;
-    const percentage = `${input.value}%`;
-    readout.textContent = percentage;
-    input.style.setProperty('--volume', percentage);
-    input.setAttribute('aria-valuetext', percentage);
+  const syncControl = () => {
+    if (typeof fallback === 'boolean') {
+      input.checked = settings[key] === true;
+    } else {
+      settings[key] = Number.isFinite(settings[key]) ? Phaser.Math.Clamp(settings[key], 0, 100) : fallback;
+      input.value = settings[key];
+      settings[key] = Number(input.value);
+      if (readout) {
+        const percentage = `${input.value}%`;
+        readout.textContent = percentage;
+        input.style.setProperty('--volume', percentage);
+        input.setAttribute('aria-valuetext', percentage);
+      }
+    }
   };
-  if (typeof fallback === 'boolean') input.checked = settings[key] === true;
-  else {
-    settings[key] = Number.isFinite(settings[key]) ? Phaser.Math.Clamp(settings[key], 0, 100) : fallback;
-    input.value = settings[key];
-    settings[key] = Number(input.value);
-    syncVolume();
-  }
+  syncControl();
+  settingSyncers.push(syncControl);
   input.addEventListener('input', () => {
     settings[key] = input.type === 'checkbox' ? input.checked : Number(input.value);
-    syncVolume();
-    try { localStorage.setItem('chemical-settings', JSON.stringify(settings)); } catch {}
+    syncControl();
+    saveSettings();
     updateAudio();
     if (key === 'assisted') laboratory.setAssisted(settings.assisted);
   });
 }
+
+// Settings category tabs
+const settingsDialog = document.getElementById('settings');
+const settingsTabs = [...document.querySelectorAll('[data-settings-tab]')];
+const settingsPanels = [...document.querySelectorAll('[data-settings-panel]')];
+for (const tab of settingsTabs) {
+  tab.addEventListener('click', () => {
+    const target = tab.dataset.settingsTab;
+    for (const t of settingsTabs) t.setAttribute('aria-pressed', String(t.dataset.settingsTab === target));
+    for (const p of settingsPanels) p.hidden = p.dataset.settingsPanel !== target;
+  });
+}
+
+document.getElementById('test-sound')?.addEventListener('click', () => {
+  unlockAudio();
+  playSound('achievement');
+});
+
+// Keybind remapper
+const keybindsList = document.getElementById('keybinds-list');
+let listeningAction = null;
+function renderKeybinds() {
+  if (!keybindsList) return;
+  keybindsList.innerHTML = keybindMeta.map(([action, label]) => {
+    const isListening = listeningAction === action;
+    return `<div class="keybind-row">
+      <span>${label}</span>
+      <button type="button" class="keybind-btn${isListening ? ' is-listening' : ''}" data-bind="${action}">
+        ${isListening ? 'Pulsa una tecla...' : formatKeyLabel(settings.keybinds[action])}
+      </button>
+    </div>`;
+  }).join('');
+}
+keybindsList?.addEventListener('click', event => {
+  const btn = event.target.closest('[data-bind]');
+  if (!btn) return;
+  listeningAction = listeningAction === btn.dataset.bind ? null : btn.dataset.bind;
+  renderKeybinds();
+});
+document.addEventListener('keydown', event => {
+  if (!listeningAction || !settingsDialog?.open) return;
+  if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.key === 'Escape') {
+    listeningAction = null;
+    renderKeybinds();
+    return;
+  }
+  const newKey = event.key.toLowerCase();
+  const prevKey = settings.keybinds[listeningAction];
+  for (const [act, k] of Object.entries(settings.keybinds)) {
+    if (act !== listeningAction && k === newKey) settings.keybinds[act] = prevKey;
+  }
+  settings.keybinds[listeningAction] = newKey;
+  listeningAction = null;
+  saveSettings();
+  laboratory.setKeybinds(settings.keybinds);
+  renderKeybinds();
+}, true);
+settingsDialog?.addEventListener('close', () => {
+  if (listeningAction) {
+    listeningAction = null;
+    renderKeybinds();
+  }
+});
+
+// Reset to defaults
+const settingsFeedback = document.getElementById('settings-feedback');
+let settingsFeedbackTimer = null;
+document.getElementById('settings-reset')?.addEventListener('click', () => {
+  listeningAction = null;
+  Object.assign(settings, defaults);
+  settings.keybinds = { ...defaultKeybinds };
+  for (const sync of settingSyncers) sync();
+  saveSettings();
+  updateAudio();
+  laboratory.setAssisted(settings.assisted);
+  laboratory.setKeybinds(settings.keybinds);
+  renderKeybinds();
+  if (settingsFeedback) {
+    settingsFeedback.textContent = 'Ajustes restablecidos a predeterminados.';
+    clearTimeout(settingsFeedbackTimer);
+    settingsFeedbackTimer = setTimeout(() => { settingsFeedback.textContent = ''; }, 2600);
+  }
+});
+
+renderKeybinds();
 laboratory.setAssisted(settings.assisted);
+laboratory.setKeybinds(settings.keybinds);
+document.getElementById('tutorial-start')?.addEventListener('click', () => laboratory.startTutorial());
 const fullscreen = document.getElementById('fullscreen');
 fullscreen.addEventListener('click', async () => {
   const status = document.getElementById('status');
@@ -167,7 +317,7 @@ class Lab extends Phaser.Scene {
     if (playing) laboratory.tick(delta / 1000);
     this.elapsed += delta / 1000;
     const elapsed = this.elapsed + 3;
-    const reducedMotion = this.motion.matches;
+    const reducedMotion = this.motion.matches || settings.reducedMotion;
     const t = elapsed % 12;
     const cycle = Math.floor(elapsed / 12);
     const blast = !playing && t >= 7 && t < 7.85;
