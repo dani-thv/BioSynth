@@ -1395,6 +1395,7 @@ export function createLaboratory(onSound = () => {}, achievements = null, codex 
   }
 
   function aimFromPointer(event) {
+    if (cameraOnly) return;
     pointer.x = event.clientX;
     pointer.y = event.clientY;
     pointer.visible = true;
@@ -1423,6 +1424,7 @@ export function createLaboratory(onSound = () => {}, achievements = null, codex 
     releaseHands();
     for (const hand of hands) setGestureTarget(hand, null);
     toggleBurner(false);
+    onActiveChange(active);
     pointer.visible = false;
     if (value) {
       empty();
@@ -1526,6 +1528,7 @@ export function createLaboratory(onSound = () => {}, achievements = null, codex 
   root.addEventListener('contextmenu', event => event.preventDefault());
   root.addEventListener('pointermove', aimFromPointer);
   function pressHand(event) {
+    if (cameraOnly) return;
     const index = event.button === 0 ? 0 : event.button === 2 ? 1 : -1;
     if (index < 0 || cinematic || event.target.closest('.lab-console, #lab-challenge-dock, #lab-cinema-card')) return;
     aimFromPointer(event);
@@ -1538,12 +1541,13 @@ export function createLaboratory(onSound = () => {}, achievements = null, codex 
   });
   for (const target of targets) {
     target.addEventListener('focus', () => {
+      if (cameraOnly) return;
       pointer.visible = false;
       if (target !== aim) stopPouring();
       pointAt(target);
     });
     target.addEventListener('click', event => {
-      if (event.detail !== 0 || cinematic) return;
+      if (cameraOnly || event.detail !== 0 || cinematic) return;
       pointAt(target);
       if (target === serve) evaluateMix();
       else if (target === drain) toggleDrain();
@@ -1570,6 +1574,8 @@ export function createLaboratory(onSound = () => {}, achievements = null, codex 
     releaseHands();
     skipTick = true;
   });
+  let cameraOnly = false;
+  let onActiveChange = () => {};
   let keybinds = {
     dropLeft: 'z',
     dropRight: 'x',
@@ -1582,7 +1588,7 @@ export function createLaboratory(onSound = () => {}, achievements = null, codex 
     reset: 'r',
   };
   document.addEventListener('keydown', event => {
-    if (!active || details.open || letterModal.open || cinematic || document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (cameraOnly || !active || details.open || letterModal.open || cinematic || document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey) return;
     const key = event.key.toLowerCase();
     if (key === keybinds.dropLeft || key === keybinds.dropRight) {
       event.preventDefault();
@@ -1679,6 +1685,20 @@ export function createLaboratory(onSound = () => {}, achievements = null, codex 
     setKeybinds(binds) {
       if (binds && typeof binds === 'object') keybinds = { ...keybinds, ...binds };
       if (tutorialStep >= 0) renderTutorialStep();
+    },
+    setCameraOnly(value) {
+      cameraOnly = Boolean(value);
+      if (cameraOnly) {
+        pointer.visible = false;
+        releaseHands();
+      }
+    },
+    onActive(listener) {
+      onActiveChange = typeof listener === 'function' ? listener : () => {};
+    },
+    exit() {
+      previewReturnToMenu = false;
+      setActive(false);
     },
     startTutorial,
     replayCinematic,

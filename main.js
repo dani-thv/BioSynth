@@ -7,10 +7,16 @@ import { createCameraControls } from './camera.js';
 import { capacity } from './mixture-model.js';
 import { liquidColor } from './mixture-view.js';
 
+const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+document.documentElement.classList.toggle('is-mobile', isMobile);
 const achievements = createAchievements(playSound);
 const codex = createCodex(kind => laboratory.replayCinematic(kind, 'codex'));
 const laboratory = createLaboratory(playSound, achievements, codex);
-createCameraControls((index, point, gesture) => laboratory.trackHand(index, point, gesture));
+laboratory.setCameraOnly(isMobile);
+const camera = createCameraControls(
+  (index, point, gesture) => laboratory.trackHand(index, point, gesture),
+  (_enabled, message) => syncMobileGates(message),
+);
 const shelves = { left: -415, width: 780, tops: [-174, -62] };
 const counterTop = 141;
 
@@ -36,7 +42,7 @@ const keybindMeta = [
   ['window', 'Abrir / cerrar ventana'],
   ['reset', 'Reiniciar laboratorio'],
 ];
-const defaults = { master: 75, music: 45, effects: 55, muted: false, assisted: false, reducedMotion: false };
+const defaults = { master: 75, music: 45, effects: 55, muted: false, assisted: false, reducedMotion: false, cameraMirror: false, cameraSwapHands: false };
 const settings = { ...defaults, keybinds: { ...defaultKeybinds } };
 try {
   const saved = JSON.parse(localStorage.getItem('chemical-settings'));
@@ -194,6 +200,8 @@ for (const [key, fallback] of Object.entries(defaults)) {
     saveSettings();
     updateAudio();
     if (key === 'assisted') laboratory.setAssisted(settings.assisted);
+    if (key === 'cameraMirror') camera.setMirror(settings.cameraMirror);
+    if (key === 'cameraSwapHands') camera.setSwapHands(settings.cameraSwapHands);
   });
 }
 
@@ -274,6 +282,8 @@ document.getElementById('settings-reset')?.addEventListener('click', () => {
   saveSettings();
   updateAudio();
   laboratory.setAssisted(settings.assisted);
+  camera.setMirror(settings.cameraMirror);
+  camera.setSwapHands(settings.cameraSwapHands);
   laboratory.setKeybinds(settings.keybinds);
   renderKeybinds();
   if (settingsFeedback) {
@@ -285,20 +295,140 @@ document.getElementById('settings-reset')?.addEventListener('click', () => {
 
 renderKeybinds();
 laboratory.setAssisted(settings.assisted);
+camera.setMirror(settings.cameraMirror);
+camera.setSwapHands(settings.cameraSwapHands);
+document.getElementById('camera-mirror-btn')?.addEventListener('click', () => {
+  settings.cameraMirror = !settings.cameraMirror;
+  for (const sync of settingSyncers) sync();
+  saveSettings();
+  camera.setMirror(settings.cameraMirror);
+});
+document.getElementById('camera-swap-btn')?.addEventListener('click', () => {
+  settings.cameraSwapHands = !settings.cameraSwapHands;
+  for (const sync of settingSyncers) sync();
+  saveSettings();
+  camera.setSwapHands(settings.cameraSwapHands);
+});
 laboratory.setKeybinds(settings.keybinds);
 document.getElementById('tutorial-start')?.addEventListener('click', () => laboratory.startTutorial());
 const fullscreen = document.getElementById('fullscreen');
-fullscreen.addEventListener('click', async () => {
+const fullscreenButtons = [...document.querySelectorAll('[data-fullscreen-toggle]')];
+const rotateGate = document.getElementById('mobile-rotate-gate');
+const cameraGate = document.getElementById('mobile-camera-gate');
+const mobileCameraStatus = document.getElementById('mobile-camera-status');
+
+function isFullscreen() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+async function enterFullscreen() {
+  const el = document.documentElement;
+  if (!isFullscreen()) {
+    if (el.requestFullscreen) await el.requestFullscreen();
+    else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+  }
+  if (isMobile) {
+    try { await screen.orientation?.lock?.('landscape'); } catch {}
+  }
+}
+
+async function exitFullscreen() {
+  if (document.exitFullscreen) await document.exitFullscreen();
+  else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+}
+
+async function toggleFullscreen() {
   const status = document.getElementById('status');
   try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
-    status.textContent = '';
-  } catch { status.textContent = 'El navegador no permite activar la pantalla completa.'; }
+    if (isFullscreen()) await exitFullscreen();
+    else await enterFullscreen();
+    if (status) status.textContent = '';
+  } catch {
+    if (status) status.textContent = 'El navegador no permite activar la pantalla completa.';
+  }
+}
+
+function syncFullscreenButtons() {
+  const activeFs = isFullscreen();
+  const label = activeFs ? 'Salir de pantalla completa' : 'Pantalla completa';
+  if (fullscreen) fullscreen.textContent = label;
+  for (const btn of fullscreenButtons) {
+    btn.textContent = btn.closest('.lab-console')
+      ? (activeFs ? 'Salir' : 'Pantalla')
+      : (activeFs ? 'Salir pantalla completa' : 'Pantalla completa');
+  }
+}
+
+function syncMobileGates(cameraMessage = '') {
+  if (!isMobile) {
+    if (rotateGate) rotateGate.hidden = true;
+    if (cameraGate) cameraGate.hidden = true;
+    return;
+  }
+  const isPortrait = window.innerHeight > window.innerWidth;
+  if (rotateGate) rotateGate.hidden = !isPortrait;
+  const needCamera = !isPortrait && laboratory.active && !camera.isEnabled();
+  if (cameraGate) cameraGate.hidden = !needCamera;
+  if (mobileCameraStatus) {
+    mobileCameraStatus.textContent = cameraMessage || 'En celular el laboratorio se controla 100% con tus manos frente a la cámara frontal.';
+  }
+}
+
+async function prepareMobilePlay() {
+  if (!isMobile) return;
+  try { await enterFullscreen(); } catch {}
+  if (!camera.isEnabled()) camera.start();
+  syncMobileGates();
+}
+
+fullscreen?.addEventListener('click', toggleFullscreen);
+for (const btn of fullscreenButtons) btn.addEventListener('click', toggleFullscreen);
+document.getElementById('mobile-fullscreen-rotate')?.addEventListener('click', async () => {
+  try { await enterFullscreen(); } catch {}
+  syncMobileGates();
 });
-document.addEventListener('fullscreenchange', () => {
-  fullscreen.textContent = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa';
+document.getElementById('mobile-camera-start')?.addEventListener('click', prepareMobilePlay);
+document.getElementById('mobile-camera-exit')?.addEventListener('click', () => {
+  laboratory.exit();
+  syncMobileGates();
 });
+document.getElementById('play')?.addEventListener('click', prepareMobilePlay);
+document.getElementById('tutorial-start')?.addEventListener('click', prepareMobilePlay);
+laboratory.onActive(() => syncMobileGates());
+let game = null;
+let resizeRetryTimers = [];
+function syncGameScale() {
+  if (!game?.scale) return;
+  const w = Math.max(1, Math.round(window.visualViewport?.width ?? window.innerWidth));
+  const h = Math.max(1, Math.round(window.visualViewport?.height ?? window.innerHeight));
+  if (game.scale.width !== w || game.scale.height !== h) {
+    game.scale.resize(w, h);
+  }
+  const scene = game.scene?.scenes?.[0];
+  if (scene) {
+    scene.cameras?.main?.setViewport(0, 0, w, h);
+    scene.backdropKey = '';
+  }
+}
+function handleViewportChange() {
+  syncFullscreenButtons();
+  syncMobileGates();
+  syncGameScale();
+  for (const id of resizeRetryTimers) clearTimeout(id);
+  resizeRetryTimers = [150, 380].map(delay => setTimeout(() => {
+    syncMobileGates();
+    syncGameScale();
+  }, delay));
+}
+
+document.addEventListener('fullscreenchange', handleViewportChange);
+document.addEventListener('webkitfullscreenchange', handleViewportChange);
+window.addEventListener('resize', handleViewportChange);
+window.addEventListener('orientationchange', handleViewportChange);
+window.visualViewport?.addEventListener('resize', handleViewportChange);
+screen.orientation?.addEventListener?.('change', handleViewportChange);
+syncFullscreenButtons();
+syncMobileGates();
 
 class Lab extends Phaser.Scene {
   create() {
@@ -309,12 +439,18 @@ class Lab extends Phaser.Scene {
     this.burst = -1;
     this.motion = matchMedia('(prefers-reduced-motion: reduce)');
     this.armPositions = [{ x: -108, y: 131 }, { x: 62, y: 131 }];
+    this.scale.on('resize', gameSize => {
+      this.cameras?.main?.setViewport(0, 0, gameSize.width, gameSize.height);
+      this.backdropKey = '';
+    });
   }
 
   update(_now, delta) {
     const { width, height } = this.scale;
+    if (width < 2 || height < 2) return;
     const playing = laboratory.active;
-    if (playing) laboratory.tick(delta / 1000);
+    const mobileBlocked = isMobile && (window.innerHeight > window.innerWidth || !camera.isEnabled());
+    if (playing && !mobileBlocked) laboratory.tick(delta / 1000);
     this.elapsed += delta / 1000;
     const elapsed = this.elapsed + 3;
     const reducedMotion = this.motion.matches || settings.reducedMotion;
@@ -333,10 +469,15 @@ class Lab extends Phaser.Scene {
     let art = this.art;
     art.clear();
     const cinema = playing ? laboratory.cinematic : null;
-    const s = Math.min(width / (width < 860 ? 540 : 960), height / (playing && width < 860 ? 800 : 570));
-    const baseX = width * (width < 860 ? .53 : .71);
+    const portraitCompact = !isMobile && width < 860 && height > width;
+    const s = isMobile
+      ? Math.min(width / 1080, height / 560)
+      : Math.min(width / (portraitCompact ? 540 : 960), height / (playing && portraitCompact ? 800 : 570));
+    const baseX = width * (isMobile ? (playing ? .64 : .69) : portraitCompact ? .53 : .71);
     const x = cinema ? Phaser.Math.Linear(baseX, width * .52, .85) : baseX;
-    const y = width < 860 ? height * .52 - 141 * s : height * (playing ? .47 : .51);
+    const y = isMobile
+      ? height * (playing ? .44 : .50)
+      : portraitCompact ? height * .52 - 141 * s : height * (playing ? .47 : .51);
     const flaskRise = playing ? 36 : 0;
     if (playing) {
       laboratory.placeMixer(x+63*s,y+(70-flaskRise)*s,82*s,75*s);
@@ -393,9 +534,11 @@ class Lab extends Phaser.Scene {
       rect(-width/s,164,width*2/s,5,0x412e2d);
       rect(-width/s,190,width*2/s,2,0x7c5541);
       oval(93,139,127,12,0x9d663f);
+      const tw = Math.max(1, Math.round(width));
+      const th = Math.max(1, Math.round(height));
       if (this.textures.exists('lab-backdrop')) this.textures.remove('lab-backdrop');
-      art.generateTexture('lab-backdrop',width,height);
-      this.backdrop.setTexture('lab-backdrop');
+      art.generateTexture('lab-backdrop',tw,th);
+      this.backdrop.setTexture('lab-backdrop').setDisplaySize(width,height);
       art = this.art;
       const labEl = document.getElementById('laboratory');
       if (labEl && playing) {
@@ -1247,10 +1390,11 @@ class Lab extends Phaser.Scene {
   }
 }
 
-new Phaser.Game({
+game = new Phaser.Game({
   type: Phaser.CANVAS,
   parent: 'game',
   backgroundColor: '#224741',
   scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
   scene: Lab,
 });
+syncGameScale();

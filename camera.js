@@ -9,9 +9,11 @@ const trackerConfig = {
   options: { baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' }, runningMode: 'VIDEO', numHands: 2 },
 };
 
-export function createCameraControls(onHand) {
+export function createCameraControls(onHand, onStateChange = () => {}) {
   const preview = document.getElementById('camera-preview');
   const video = document.getElementById('camera-video');
+  const mirrorBtn = document.getElementById('camera-mirror-btn');
+  const swapBtn = document.getElementById('camera-swap-btn');
   const status = document.getElementById('camera-status');
   const indicators = ['camera-left', 'camera-right'].map(id => document.getElementById(id));
   const buttons = document.querySelectorAll('[data-camera-toggle]');
@@ -20,6 +22,8 @@ export function createCameraControls(onHand) {
   const hasVideoCallbacks = typeof video.requestVideoFrameCallback === 'function';
   const hands = sides.map(() => ({ point: null, gesture: 'neutral', fistOffset: null, lastSeen: -Infinity }));
   let enabled = false;
+  let mirrored = false;
+  let swappedHands = false;
   let generation = 0;
   let stream;
   let tracker;
@@ -73,6 +77,7 @@ export function createCameraControls(onHand) {
     preview.hidden = !message;
     status.textContent = message;
     syncButtons();
+    onStateChange(false, message);
   }
 
   function closeWorker() {
@@ -109,7 +114,8 @@ export function createCameraControls(onHand) {
     const detected = [null, null];
     for (const [index, landmarks] of result.landmarks.entries()) {
       const side = result.handedness[index]?.[0];
-      const handIndex = side?.categoryName === 'Left' ? 0 : side?.categoryName === 'Right' ? 1 : -1;
+      let handIndex = side?.categoryName === 'Left' ? 0 : side?.categoryName === 'Right' ? 1 : -1;
+      if (handIndex >= 0 && swappedHands) handIndex = 1 - handIndex;
       if (handIndex < 0 || detected[handIndex]?.score >= side.score) continue;
       detected[handIndex] = { landmarks, score: side.score };
     }
@@ -139,7 +145,7 @@ export function createCameraControls(onHand) {
       hand.gesture = fist ? 'fist' : pinch ? 'pinch' : open ? 'open' : 'neutral';
       const viewportX = (value, length) => Math.min(length-1,Math.max(0,(value-.12)/.76*length));
       const viewportY = (value, length) => Math.min(length-1,Math.max(0,(value-.18)/.64*length));
-      const x = viewportX(1-knuckle.x,window.innerWidth);
+      const x = viewportX(mirrored ? knuckle.x : 1-knuckle.x,window.innerWidth);
       const y = viewportY(knuckle.y,window.innerHeight);
       hand.fistOffset = null;
       const blend = 1-Math.exp(-(now-hand.lastSeen)/34);
@@ -169,7 +175,7 @@ export function createCameraControls(onHand) {
           input.width = width;
           input.height = height;
         }
-        // Keep the detector's mirror orientation for handedness. Aim uses the unmirrored preview.
+        // Keep the detector's mirror orientation for handedness. Aim follows mirror mode.
         context.setTransform(-1,0,0,1,input.width,0);
         context.drawImage(video,0,0,input.width,input.height);
         if (worker) sendFrame(now);
@@ -275,6 +281,7 @@ export function createCameraControls(onHand) {
   }
 
   async function start() {
+    if (enabled) return;
     if (!navigator.mediaDevices?.getUserMedia || !context) {
       stop('La cámara requiere un navegador compatible y una página en HTTPS o localhost.');
       return;
@@ -285,6 +292,7 @@ export function createCameraControls(onHand) {
     video.hidden = true;
     status.textContent = 'Solicitando acceso a la cámara…';
     syncButtons();
+    onStateChange(true, status.textContent);
     try {
       const granted = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -320,4 +328,27 @@ export function createCameraControls(onHand) {
     } else scheduleFrame();
   });
   window.addEventListener('pagehide', () => stop());
+
+  function setMirror(value) {
+    mirrored = Boolean(value);
+    video.classList.toggle('is-mirrored', mirrored);
+    if (mirrorBtn) {
+      mirrorBtn.setAttribute('aria-pressed', String(mirrored));
+      mirrorBtn.title = mirrored ? 'Modo espejo activado' : 'Activar modo espejo';
+    }
+  }
+
+  function setSwapHands(value) {
+    const next = Boolean(value);
+    if (next !== swappedHands) {
+      swappedHands = next;
+      for (const index of hands.keys()) clearHand(index);
+    }
+    if (swapBtn) {
+      swapBtn.setAttribute('aria-pressed', String(swappedHands));
+      swapBtn.title = swappedHands ? 'Manos intercambiadas (izquierda ↔ derecha)' : 'Intercambiar mano izquierda y derecha';
+    }
+  }
+
+  return { setMirror, setSwapHands, start, stop, isEnabled: () => enabled };
 }
